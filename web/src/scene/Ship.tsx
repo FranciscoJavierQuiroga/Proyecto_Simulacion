@@ -93,9 +93,9 @@ export function Ship() {
       const hStarboard = waveHeight(2, 0, waveTime, amp)
       const hCenter = waveHeight(0, 0, waveTime, amp)
 
-      const targetHeave = hCenter * 0.85
-      const targetPitch = ((hStern - hBow) / 13) * 1.6
-      const targetRoll = ((hStarboard - hPort) / 4) * 2
+      const targetHeave = THREE.MathUtils.clamp(hCenter * 0.75, -1.1, 1.1)
+      const targetPitch = THREE.MathUtils.clamp(((hStern - hBow) / 13) * 1.7, -0.1, 0.1)
+      const targetRoll = THREE.MathUtils.clamp(((hStarboard - hPort) / 4) * 2.2, -0.14, 0.14)
       const smoothing = Math.min(1, delta * 2.2)
       motion.current.heave += (targetHeave - motion.current.heave) * smoothing
       motion.current.pitch += (targetPitch - motion.current.pitch) * smoothing

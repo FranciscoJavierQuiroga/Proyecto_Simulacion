@@ -18,7 +18,7 @@ export function SceneCanvas({ sim }: { sim: PreparedSim }) {
   const playing = useStore((state) => state.playing)
   const dpr: [number, number] =
     quality === 'high' ? [1, 2] : quality === 'medium' ? [1, 1.5] : [1, 1]
-  const segments = quality === 'high' ? 220 : quality === 'medium' ? 140 : 64
+  const segments = quality === 'high' ? 300 : quality === 'medium' ? 180 : 80
   const maxRange = config?.radar.max_range ?? 40000
 
   return (

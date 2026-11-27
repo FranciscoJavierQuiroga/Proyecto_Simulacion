@@ -14,10 +14,10 @@ export interface WaveSpec {
 }
 
 export const WAVES: WaveSpec[] = [
-  { dirX: 0.9203, dirZ: 0.3912, wavelength: 380, amplitude: 0.55, steepness: 0.6, phase: 0 },
+  { dirX: 0.9203, dirZ: 0.3912, wavelength: 380, amplitude: 0.5, steepness: 0.6, phase: 0 },
   { dirX: -0.42, dirZ: 0.9075, wavelength: 230, amplitude: 0.32, steepness: 0.55, phase: 1.9 },
-  { dirX: 0.31, dirZ: -0.9508, wavelength: 140, amplitude: 0.17, steepness: 0.5, phase: 3.4 },
-  { dirX: -0.7784, dirZ: -0.6277, wavelength: 82, amplitude: 0.09, steepness: 0.45, phase: 5.1 },
+  { dirX: 0.31, dirZ: -0.9508, wavelength: 140, amplitude: 0.2, steepness: 0.5, phase: 3.4 },
+  { dirX: -0.7784, dirZ: -0.6277, wavelength: 82, amplitude: 0.11, steepness: 0.45, phase: 5.1 },
 ]
 
 const GRAVITY = 9.81
@@ -25,7 +25,7 @@ const GRAVITY = 9.81
 /** Amplitud global según el estado de la mar (0-6). */
 export function amplitudeScale(seaState: number): number {
   const sea = Math.min(6, Math.max(0, seaState))
-  return 0.24 + sea * 0.13
+  return 0.3 + sea * 0.16
 }
 
 /** Altura de la superficie en coordenadas de mundo (x, z). */
