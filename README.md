@@ -194,19 +194,25 @@ python -m pytest -q
 cd web && npm run typecheck && npm run lint && npm run build
 ```
 
-Para regenerar las figuras y el PDF del documento:
+Para regenerar las figuras, el PDF y la versión editable en Word del documento:
 
 ```bash
 pip install -r requirements-dev.txt
 python scripts/make_figures.py
 python scripts/make_pdf.py
+python scripts/make_docx.py
 ```
+
+El Markdown (`docs/documento.md`) es la fuente única: `documento.pdf` y `documento.docx` se generan
+a partir de él.
 
 ---
 
 ## 9. Despliegue
 
 - El `Dockerfile` es multi-etapa: compila el frontend y sirve todo con FastAPI en un solo origen.
+- El contenedor escucha en `$PORT` (8000 por defecto), de modo que funciona en servicios como
+  Render, Railway o Fly sin cambios.
 - Si separas frontend y API, define `VITE_API_BASE` al compilar y habilita CORS.
 - Cualquier host con Docker o Python 3.12+ sirve; el Monte Carlo es CPU-bound (100 corridas por nivel
   con sensibilidad tardan aproximadamente 3–4 min). Ejecuta **un solo worker** (`--workers 1`)

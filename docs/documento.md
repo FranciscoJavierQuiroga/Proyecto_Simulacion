@@ -23,7 +23,7 @@ supervivencia con `N_a = 5, 10` y cae a 21,0 % [14,2 %, 30,0 %] con `N_a = 20` p
 un análisis de sensibilidad confirma que el cuello de botella es el inventario de interceptores,
 no la ventana de TTI. El aplicativo se reimplementó como **aplicación web** (FastAPI + React +
 TypeScript + Three.js) con escena 3D, HUD, panel de parámetros editable sin recompilar y
-resultados descargables; el enlace de despliegue y las instrucciones están en el `LEEME`.
+resultados descargables; las instrucciones de ejecución están en el `LEEME`.
 
 ---
 
@@ -60,7 +60,7 @@ desarrollo.
 
 Sistema de coordenadas ENU (Este, Norte, Arriba) con el buque en el origen; unidades SI.
 
-### 2.1 Arquitectura del aplicativo (Figura 6)
+### 2.1 Arquitectura del aplicativo
 
 El motor de simulación (`sim/`) permanece en Python y se expone mediante una API FastAPI. El
 frontend (React + TypeScript + Vite) renderiza la escena 3D con Three.js, el HUD y las gráficas con
@@ -119,7 +119,7 @@ toman su valor medio y las probabilidades (`P_d`, `P_kill`) valen 1.
 | N_int | Inventario de interceptores | unidades | 16 | D | −1 por interceptor lanzado |
 | v_int | Velocidad del interceptor | m/s | 900 | D | Cota de velocidad de guiado |
 | a_max | Aceleración lateral máxima | m/s² | 500 | D | `‖Δv‖ ≤ a_max·Δt` por paso |
-| R_kill | Radio de letalidad (espoleta) | m | 35 | D | Detona si `d_segmento ≤ R_kill` |
+| R_kill | Radio de letalidad (espoleta) | m | 150 | D | Detona si `d_segmento ≤ R_kill` |
 | P_kill | Probabilidad de kill | — | 0,85 | E | Bernoulli(`P_kill`); en D: 1 |
 | T_vuelo | Tiempo máximo de vuelo | s | 35 | D | Falla del interceptor al excederse |
 
@@ -260,7 +260,7 @@ probabilidad `P_kill`. Si falla, la amenaza vuelve a `Evaluada (letal)` y se re-
 | R_e | 6 371 000 m | Radio medio terrestre |
 | C_d | 0,15 | Orden típico de cuerpos esbeltos (Anderson, 2017) |
 | m, A | 1 000 kg, 0,25 m² | Valores representativos de un misil táctico (supuesto) |
-| R_kill, P_kill | 35 m, 0,85 | Doctrina de defensa de punto (supuesto declarado) |
+| R_kill, P_kill | 150 m, 0,85 | Radio de espoleta de defensa de punto (supuesto declarado) |
 | R_max, T_s | 40 km, 1 s | Radar naval de defensa de punto (supuesto) |
 
 Los valores marcados como supuesto son parámetros de diseño representativos; no corresponden a
@@ -329,10 +329,11 @@ vista de validación de la aplicación web reproduce esta tabla y esta gráfica 
 
 El orden observado ≈ 4 confirma el comportamiento teórico de RK4. Con `Δt = 0,05 s` el error de
 posición es **1,99·10⁻⁹ m**, despreciable frente a las escalas del problema (cientos de metros).
-Además, para evitar el *tunneling* del interceptor (que a 900 m/s avanza 45 m por paso, más que
-`R_kill = 35 m`), la espoleta usa la distancia **segmento–punto**, no la distancia puntual; así
-`Δt = 0,05 s` es seguro. Para Monte Carlo se usa `Δt = 0,1 s` (error 3,19·10⁻⁸ m), que reduce a la
-mitad el costo sin afectar las conclusiones.
+Además, para evitar el *tunneling* del interceptor (que a 900 m/s avanza 45 m por paso), la
+espoleta usa la distancia **segmento–punto**, no la distancia puntual. Con `R_kill = 150 m` el paso
+de 45 m ya es menor que el radio, y la comprobación contra el segmento mantiene la robustez para
+radios de espoleta más pequeños; así `Δt = 0,05 s` es seguro. Para Monte Carlo se usa `Δt = 0,1 s`
+(error 3,19·10⁻⁸ m), que reduce a la mitad el costo sin afectar las conclusiones.
 
 ---
 
@@ -410,10 +411,20 @@ duplicar la lógica de simulación y garantiza que el documento, el CLI y la int
 mismos resultados.
 
 **Escenario (Figura 6).** Escena 3D con océano, buque, amenazas coloreadas por estado, interceptores,
-estelas, explosiones y anillos de alcance. El HUD muestra tiempo, modo, semilla, `N_a`, conteo de
-estados, interceptores en vuelo y el resultado final. Un radar 2D complementa la lectura táctica y
-un registro de eventos permite seguir detección, evaluación, enganche, neutralización, re-enganche e
-impacto.
+estelas, explosiones y anillos de alcance. El mar usa olas de Gerstner con flotación del casco
+(arfada, cabeceo y balanceo) y espuma según la pendiente; el cielo incorpora luna, nubes y estrellas.
+Los impactos generan bola de fuego, columna de agua, chispas, escombros, sacudida de cámara y daño
+persistente en el buque (fuego, humo, ennegrecido y escora). El HUD muestra tiempo, modo, semilla,
+`N_a`, conteo de estados, interceptores en vuelo y el resultado final. Un radar 2D complementa la
+lectura táctica y un registro de eventos permite seguir detección, evaluación, enganche,
+neutralización, re-enganche e impacto.
+
+**Lectura interactiva.** Al hacer clic en un misil de la escena o en un contacto del radar se
+selecciona la amenaza y el **Inspector** muestra velocidad, altitud, distancia al buque, TTI,
+interceptor asignado y estado. La barra inferior permite alternar cámara cinematográfica, cenital,
+persecución o seguimiento de la amenaza seleccionada, activar o desactivar la cámara de impacto y
+recorrer la línea de tiempo, que marca los eventos de la corrida. La identificación se hace por
+color de estado en estelas, radar, HUD y registro, sin etiquetas flotantes sobre la simulación.
 
 **Monte Carlo (Figura 7).** Botones de 30 y 100 corridas por nivel, barra de progreso, tabla con IC de
 Wilson, supervivencia frente a `N_a`, comparación con el caso determinístico, sensibilidad al
@@ -435,8 +446,8 @@ en `/api/cache/montecarlo`.
 
 **Despliegue (A1).** El `Dockerfile` es multi-etapa (build del frontend y runtime Python) y
 `docker compose up --build` levanta la aplicación en un solo origen (FastAPI sirve `web/dist`). El
-`LEEME` incluye requisitos, pasos, una corrida de ejemplo y el enlace público; por la rúbrica, el
-enlace debe permanecer activo hasta la sustentación.
+`LEEME` incluye requisitos, pasos y una corrida de ejemplo; el enlace público se añadirá allí una
+vez completado el despliegue y debe permanecer activo hasta la sustentación.
 
 **Trazabilidad.** Endpoints principales: `POST /api/simulate`, `POST /api/jobs`,
 `GET /api/jobs/{id}`, `GET /api/validation`, `GET /api/config/default` y
@@ -470,8 +481,8 @@ tabla exportable.*
 4. La sensibilidad identifica el inventario de interceptores como variable crítica; aumentar la
    ventana de TTI no compensa la falta de interceptores.
 5. La aplicación web reproduce el modelo sin instalar el entorno de desarrollo, permite cambiar
-   parámetros y correr Monte Carlo, y expone los resultados para descarga; el despliegue y el enlace
-   se documentan en el `LEEME`.
+   parámetros y correr Monte Carlo, y expone los resultados para descarga; el procedimiento de
+   despliegue se documenta en el `LEEME`.
 
 ---
 
@@ -506,9 +517,13 @@ tabla exportable.*
 
 ## 12. Declaración de uso de herramientas de IA
 
-_(Describir qué partes se apoyaron con IA —p. ej. redacción de borradores, generación de código
-base— y cómo se verificaron: pruebas unitarias, validación numérica, revisión manual. El estudiante
-asume la responsabilidad de todo el contenido en la sustentación.)_
+Para el desarrollo de este taller se utilizaron herramientas de IA como apoyo en la redacción de
+borradores, la revisión del código y la generación de fragmentos de la interfaz web. Todas las
+ecuaciones, parámetros y decisiones de modelado fueron contrastados con el código y verificados
+mediante pruebas unitarias (`pytest`) y validación numérica (RK4 contra la solución analítica y una
+referencia de paso fino). Los resultados de Monte Carlo y las figuras se obtuvieron ejecutando los
+scripts del repositorio, no a partir de texto generado. Los integrantes asumen la responsabilidad
+del contenido y de su defensa en la sustentación.
 
 ---
 
@@ -532,10 +547,11 @@ npm --prefix web run build
 # alternativa con Docker
 docker compose up --build                       # http://localhost:8000
 
-# regenerar figuras y PDF del documento
+# regenerar figuras, PDF y DOCX del documento
 .venv/bin/pip install -r requirements-dev.txt
 python scripts/make_figures.py
 python scripts/make_pdf.py
+python scripts/make_docx.py
 ```
 
 En desarrollo también puede usarse `make dev-backend` (API en 8000) y `make dev-web` (Vite en

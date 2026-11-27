@@ -1,4 +1,4 @@
-.PHONY: install dev-backend dev-web build-web test lint up down
+.PHONY: install dev-backend dev-web build-web test lint up down docx
 
 install:
 	python3 -m venv .venv
@@ -26,3 +26,6 @@ up:
 
 down:
 	docker compose down
+
+docx:
+	.venv/bin/python scripts/make_docx.py
