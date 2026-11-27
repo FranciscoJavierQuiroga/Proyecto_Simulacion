@@ -6,10 +6,11 @@ naval, con máquina de estados de amenazas, modo determinístico/estocástico y 
 - **Asignatura:** Simulación de Computadores
 - **Programa:** Ingeniería de Sistemas y Computación
 - **Docente:** Juan Camilo González Silva
-- **Integrantes:** _(completar nombres)_
-- **Repositorio / código fuente:** _(completar enlace al repositorio GitHub)_
-- **Aplicación desplegada:** _(completar URL pública; debe seguir activa hasta la sustentación)_
-- **Fecha:** _(completar)_
+- **Integrantes:** Francisco Quiroga y Karolain Giraldo
+- **Repositorio / código fuente:** <https://github.com/FranciscoJavierQuiroga/Proyecto_Simulacion>
+- **Aplicación desplegada:** pendiente de despliegue; mientras tanto se ejecuta en local con
+  Docker (ver sección 2).
+- **Fecha:** 27 de noviembre de 2026
 
 > La rúbrica permite entregar una **aplicación web desplegada y accesible**. El enlace público
 > debe permanecer activo desde la entrega hasta la sustentación.
@@ -109,9 +110,41 @@ python -m pytest -q
   flotantes sobre la simulación.
 
 La escena 3D no dibuja etiquetas sobre los misiles: la identificación se hace por color de estado
-en las estelas, el radar 2D, el HUD, el inspector y la línea de tiempo. Los impactos producen una
-bola de fuego, columna de agua, chispas, escombros, sacudida de cámara y daño persistente en el
-buque (fuego, humo y escora).
+en las estelas, el radar 2D, el HUD, el inspector y la línea de tiempo.
+
+Los impactos producen una bola de fuego, columna de agua, chispas, escombros, sacudida de cámara y
+daño persistente en el buque (fuego, humo, ennegrecido y escora).
+
+### Cómo leer la escena
+
+**Colores de estado** (estelas, radar, HUD y eventos):
+
+| Estado | Color | Significado |
+| --- | --- | --- |
+| Rastreada | ámbar | detectada y seguida por el radar |
+| Evaluada (inocua) | celeste | no representa amenaza |
+| Evaluada (letal) | naranja | amenaza confirmada |
+| Enganchada | magenta | interceptor asignado |
+| Neutralizada | verde | interceptada con éxito |
+| Impacto | rojo | impactó el buque |
+| Pasada | gris | pasó de largo sin impacto |
+
+**Escena 3D:** la estela sólida marca la trayectoria recorrida y su color el estado; el humo indica
+la altitud y los misiles rasantes dejan espuma sobre el agua. La cúpula punteada y los anillos
+alrededor del buque representan la zona de defensa cercana.
+
+**Radar 2D:** anillos cada 10 km hasta 40 km con barrido de 1 s y el buque en el centro. Cada
+contacto se colorea por estado; al hacer clic se selecciona y se resalta con un anillo.
+
+**HUD (rail izquierdo):** activas, en vuelo, neutralizadas e impactos; supervivencia final, tiempo,
+semilla, modo, inventario de interceptores, alcance del radar y TTI máximo; debajo, el conteo por
+estado. Las pestañas **Eventos**, **Leyenda** e **Inspector** comparten ese rail.
+
+**Inspector:** velocidad, altitud, distancia al buque, TTI, interceptor asignado y estado de la
+amenaza seleccionada.
+
+**Línea de tiempo:** marcas de colores por evento; al arrastrar se revisa cualquier instante de la
+corrida. La cámara de impacto se activa sola al impactar y puede desactivarse en la barra inferior.
 
 ---
 
@@ -119,7 +152,8 @@ buque (fuego, humo y escora).
 
 - Los parámetros están en `configs/default.json` y en el panel de la aplicación.
 - **Aplicar y simular** recalcula el escenario con los nuevos valores.
-- **Guardar JSON** / **Cargar JSON** exporta e importa la configuración resuelta.
+- **Guardar JSON** / **Cargar JSON** (iconos de la cabecera del panel) exporta e importa la
+  configuración resuelta.
 - La API es *stateless*: la configuración viaja en cada petición.
 
 ---

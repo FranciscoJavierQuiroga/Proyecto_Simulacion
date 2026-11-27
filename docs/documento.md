@@ -3,8 +3,8 @@
 - **Asignatura:** Simulación de Computadores
 - **Programa:** Ingeniería de Sistemas y Computación
 - **Docente:** Juan Camilo González Silva
-- **Integrantes:** _(completar)_
-- **Fecha:** _(completar)_
+- **Integrantes:** Francisco Quiroga y Karolain Giraldo
+- **Fecha:** 27 de noviembre de 2026
 
 ---
 
