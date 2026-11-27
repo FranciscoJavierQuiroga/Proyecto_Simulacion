@@ -381,7 +381,7 @@ button {
   color: var(--amber);
 }
 .metric-value.info {
-  color: var(--cyan);
+  color: var(--text);
 }
 
 .chip-row {
@@ -720,10 +720,10 @@ button {
   border-left-color: var(--slate);
 }
 .event-item[data-kind='reengage'] {
-  border-left-color: var(--cyan);
+  border-left-color: var(--magenta);
 }
 .event-item[data-kind='reengage'] .event-type {
-  color: var(--cyan);
+  color: var(--magenta);
 }
 
 /* ---------- radar inset ---------- */
@@ -1569,7 +1569,7 @@ button {
 .timeline-marker[data-kind='engaged'] { background: var(--magenta); }
 .timeline-marker[data-kind='detected'] { background: var(--amber); }
 .timeline-marker[data-kind='evaluated'] { background: var(--orange); }
-.timeline-marker[data-kind='reengage'] { background: var(--cyan); }
+.timeline-marker[data-kind='reengage'] { background: var(--magenta); }
 .timeline-marker[data-kind='passed'] { background: var(--slate); }
 
 /* ---------- event log as buttons ---------- */

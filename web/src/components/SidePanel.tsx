@@ -1,24 +1,18 @@
-import { useEffect, useState } from 'react'
-import { useStore } from '../store/useStore'
+import { useStore, type SideTab } from '../store/useStore'
 import { EventLog } from './EventLog'
 import { Legend } from './Legend'
 import { ThreatInspector } from './ThreatInspector'
 
-type Tab = 'events' | 'legend' | 'inspector'
-
-const TABS: { id: Tab; label: string }[] = [
+const TABS: { id: SideTab; label: string }[] = [
   { id: 'events', label: 'Eventos' },
   { id: 'legend', label: 'Leyenda' },
   { id: 'inspector', label: 'Inspector' },
 ]
 
 export function SidePanel() {
-  const [tab, setTab] = useState<Tab>('events')
+  const tab = useStore((state) => state.sideTab)
+  const setTab = useStore((state) => state.setSideTab)
   const selected = useStore((state) => state.selectedThreatId)
-
-  useEffect(() => {
-    if (selected !== null) setTab('inspector')
-  }, [selected])
 
   return (
     <section className="panel side-panel">

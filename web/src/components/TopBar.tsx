@@ -48,7 +48,7 @@ export function TopBar() {
         {config && (
           <>
             <span className="status-chip">
-              N_a <b style={{ color: 'var(--cyan)' }}>{config.threats.n_attackers}</b>
+              N_a <b style={{ color: 'var(--text)' }}>{config.threats.n_attackers}</b>
             </span>
             <span className="status-chip">
               {config.mode === 'deterministic' ? 'DET' : 'ESTOC'}

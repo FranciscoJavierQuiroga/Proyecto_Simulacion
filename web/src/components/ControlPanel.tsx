@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import type { SimConfig } from '../api/types'
 import { useStore } from '../store/useStore'
 import { DownloadIcon, UploadIcon } from './icons'
 
@@ -40,6 +41,28 @@ const EMPTY: FormState = {
   latency: 2,
   killProb: 0.85,
   speed: 900,
+}
+
+function formFromConfig(config: SimConfig): FormState {
+  return {
+    na: config.threats.n_attackers,
+    seed: config.seed,
+    tti: config.fire_control.tti_max,
+    kill: config.interceptor.kill_radius,
+    interceptors: config.interceptor.count,
+    salvo: config.fire_control.salvo,
+    wind: config.environment.wind_speed,
+    sea: config.environment.sea_state,
+    windDirection: config.environment.wind_direction_deg,
+    mode: config.mode === 'deterministic' ? 'deterministic' : 'stochastic',
+    arrival: config.threats.arrival_interval,
+    ballistic: config.threats.ballistic_fraction,
+    radarRange: config.radar.max_range / 1000,
+    radarSweep: config.radar.sweep_period,
+    latency: config.fire_control.latency,
+    killProb: config.interceptor.kill_probability,
+    speed: config.interceptor.speed,
+  }
 }
 
 function NumberField({
@@ -87,31 +110,15 @@ export function ControlPanel() {
   const saveConfig = useStore((state) => state.saveConfig)
   const loadConfig = useStore((state) => state.loadConfig)
 
-  const [form, setForm] = useState<FormState>(EMPTY)
+  const [form, setForm] = useState<FormState>(() => (config ? formFromConfig(config) : EMPTY))
+  const [syncedConfig, setSyncedConfig] = useState(config)
   const fileInput = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    if (!config) return
-    setForm({
-      na: config.threats.n_attackers,
-      seed: config.seed,
-      tti: config.fire_control.tti_max,
-      kill: config.interceptor.kill_radius,
-      interceptors: config.interceptor.count,
-      salvo: config.fire_control.salvo,
-      wind: config.environment.wind_speed,
-      sea: config.environment.sea_state,
-      windDirection: config.environment.wind_direction_deg,
-      mode: config.mode === 'deterministic' ? 'deterministic' : 'stochastic',
-      arrival: config.threats.arrival_interval,
-      ballistic: config.threats.ballistic_fraction,
-      radarRange: config.radar.max_range / 1000,
-      radarSweep: config.radar.sweep_period,
-      latency: config.fire_control.latency,
-      killProb: config.interceptor.kill_probability,
-      speed: config.interceptor.speed,
-    })
-  }, [config])
+  // Al cambiar la configuración resuelta (carga, aplicar o reinicio) se refresca el formulario.
+  if (config && config !== syncedConfig) {
+    setSyncedConfig(config)
+    setForm(formFromConfig(config))
+  }
 
   const update = (patch: Partial<FormState>) => setForm((prev) => ({ ...prev, ...patch }))
 

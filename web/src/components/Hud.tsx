@@ -37,7 +37,9 @@ export function Hud() {
             <div className="metric-label">Neutralizadas</div>
           </div>
           <div className="metric">
-            <div className="metric-value bad">{counts['Impacto'] ?? 0}</div>
+            <div className={`metric-value${(counts['Impacto'] ?? 0) > 0 ? ' bad' : ' info'}`}>
+              {counts['Impacto'] ?? 0}
+            </div>
             <div className="metric-label">Impactos</div>
           </div>
           <div className="metric wide">

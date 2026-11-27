@@ -4,5 +4,14 @@
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/scene/**/*.tsx"],
+      // react-three-fiber actualiza mallas, materiales y cámara de forma imperativa en useFrame.
+      "rules": {
+        "react/immutability": "off"
+      }
+    }
+  ]
 }
