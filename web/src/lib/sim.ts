@@ -9,10 +9,12 @@ import type {
   ThreatState,
 } from '../api/types'
 import { STATE_ORDER } from './theme'
+import { clamp } from './format'
 
 export const SIM_SX = 0.006
 export const SIM_SY = 0.012
 export const THREAT_Y_OFFSET = 1.6
+export const SEA_LEVEL = 0.2
 
 export interface PreparedFrame {
   t: number
@@ -27,6 +29,23 @@ export interface ExplosionSpec {
   t: number
   pos: [number, number, number]
   kind: ExplosionKind
+  scale: number
+  water: boolean
+  threatId: number
+}
+
+export interface DamageSpec {
+  key: string
+  t: number
+  pos: [number, number, number]
+  threatId: number
+}
+
+export interface PreparedTrail {
+  times: number[]
+  points: [number, number, number][]
+  velocities?: [number, number, number][]
+  states?: string[]
 }
 
 export interface PreparedSim {
@@ -39,7 +58,12 @@ export interface PreparedSim {
   outcome: Outcome
   meta: SimMeta
   explosions: ExplosionSpec[]
+  damage: DamageSpec[]
   threatKinds: Map<number, string>
+  terminalTimes: Map<number, number>
+  threatTrails: Map<number, PreparedTrail>
+  interceptorTrails: Map<number, PreparedTrail>
+  interceptorTargets: Map<number, number>
 }
 
 export function toWorld(pos: [number, number, number]): [number, number, number] {
@@ -80,6 +104,31 @@ export function indexAtRaw(frames: Frame[], t: number): number {
   return low
 }
 
+/**
+ * Cubic Hermite interpolation between two frames using the velocity at each
+ * end. Keeps fast movers smooth even at a 0.1 s frame interval.
+ */
+export function hermite(
+  p0: [number, number, number],
+  p1: [number, number, number],
+  v0: [number, number, number],
+  v1: [number, number, number],
+  dt: number,
+  s: number,
+): [number, number, number] {
+  const s2 = s * s
+  const s3 = s2 * s
+  const h00 = 2 * s3 - 3 * s2 + 1
+  const h10 = s3 - 2 * s2 + s
+  const h01 = -2 * s3 + 3 * s2
+  const h11 = s3 - s2
+  return [
+    h00 * p0[0] + h10 * dt * v0[0] + h01 * p1[0] + h11 * dt * v1[0],
+    h00 * p0[1] + h10 * dt * v0[1] + h01 * p1[1] + h11 * dt * v1[1],
+    h00 * p0[2] + h10 * dt * v0[2] + h01 * p1[2] + h11 * dt * v1[2],
+  ]
+}
+
 function buildPreparedFrame(frame: Frame): PreparedFrame {
   const threats = new Map<number, ThreatFrame>()
   for (const threat of frame.threats) threats.set(threat.id, threat)
@@ -105,31 +154,111 @@ function findThreatPosition(
   return null
 }
 
+function trailCountAt(trail: PreparedTrail, t: number): number {
+  const times = trail.times
+  if (times.length === 0) return 0
+  if (t >= times[times.length - 1]) return times.length
+  if (t <= times[0]) return 1
+  let low = 0
+  let high = times.length - 1
+  while (low + 1 < high) {
+    const mid = (low + high) >> 1
+    if (times[mid] <= t) low = mid
+    else high = mid
+  }
+  return low + 1
+}
+
+export function trailReveal(trail: PreparedTrail, t: number): number {
+  return trailCountAt(trail, t)
+}
+
 export function prepareSim(response: SimResponse): PreparedSim {
   const frames = response.frames.map(buildPreparedFrame)
   const threatKinds = new Map<number, string>()
   const threatIds = new Set<number>()
   const interceptorIds = new Set<number>()
+  const interceptorTargets = new Map<number, number>()
+  const threatTrails = new Map<number, PreparedTrail>()
+  const interceptorTrails = new Map<number, PreparedTrail>()
+  const finishedThreats = new Set<number>()
+  const finishedInterceptors = new Set<number>()
 
   for (const frame of response.frames) {
     for (const threat of frame.threats) {
       threatIds.add(threat.id)
       threatKinds.set(threat.id, threat.kind)
+      if (finishedThreats.has(threat.id)) continue
+      const trail = threatTrails.get(threat.id) ?? { times: [], points: [], states: [] }
+      trail.times.push(frame.t)
+      trail.points.push(toWorld(threat.pos))
+      trail.states?.push(threat.state)
+      threatTrails.set(threat.id, trail)
+      if (!threat.active) finishedThreats.add(threat.id)
     }
-    for (const interceptor of frame.interceptors) interceptorIds.add(interceptor.id)
+    for (const interceptor of frame.interceptors) {
+      interceptorIds.add(interceptor.id)
+      interceptorTargets.set(interceptor.id, interceptor.target)
+      if (!interceptor.launched) continue
+      if (finishedInterceptors.has(interceptor.id)) continue
+      const trail = interceptorTrails.get(interceptor.id) ?? {
+        times: [],
+        points: [],
+        velocities: [],
+      }
+      trail.times.push(frame.t)
+      trail.points.push(toWorld(interceptor.pos))
+      trail.velocities?.push(toWorldVelocity(interceptor.vel))
+      interceptorTrails.set(interceptor.id, trail)
+      if (!interceptor.active) finishedInterceptors.add(interceptor.id)
+    }
   }
 
-  const explosions: ExplosionSpec[] = []
+  const terminalTimes = new Map<number, number>()
   for (const event of response.events) {
-    if (event.type !== 'neutralized' && event.type !== 'impact') continue
+    if (event.type !== 'neutralized' && event.type !== 'impact' && event.type !== 'passed') continue
+    const previous = terminalTimes.get(event.threat)
+    if (previous === undefined || event.t < previous) terminalTimes.set(event.threat, event.t)
+  }
+
+  const killRadius = response.meta.config.interceptor.kill_radius
+  const lethalRadius = response.meta.config.threats.lethal_radius
+  const shipHitRadius = response.meta.config.threats.ship_hit_radius
+  const killScale = clamp(3 + killRadius * 0.06, 3, 6.5)
+  const hitScale = clamp(5 + lethalRadius * 0.009, 5, 10)
+
+  const explosions: ExplosionSpec[] = []
+  const damage: DamageSpec[] = []
+  for (const event of response.events) {
+    if (event.type !== 'neutralized' && event.type !== 'impact' && event.type !== 'failed') continue
     const pos = findThreatPosition(frames, event.t, event.threat)
     if (!pos) continue
+    const world = toWorld(pos)
+    const horizontal = Math.hypot(world[0], world[2])
+    const kind: ExplosionKind = event.type === 'impact' ? 'hit' : 'kill'
+    const nearWater = world[1] < 3 && horizontal > 5
     explosions.push({
       key: `${event.type}-${event.threat}-${event.t}`,
       t: event.t,
-      pos: toWorld(pos),
-      kind: event.type === 'impact' ? 'hit' : 'kill',
+      pos: world,
+      kind,
+      scale: kind === 'hit' ? hitScale : killScale,
+      water: nearWater || (kind === 'hit' && horizontal > 4),
+      threatId: event.threat,
     })
+    if (kind === 'hit') {
+      const distance = Math.hypot(pos[0], pos[1])
+      const onHull = distance <= shipHitRadius * 2.5 || horizontal < 4
+      if (onHull) {
+        const angle = Math.atan2(world[2], world[0])
+        damage.push({
+          key: `damage-${event.threat}-${event.t}`,
+          t: event.t,
+          pos: [Math.cos(angle) * 3.2, 2.6, Math.sin(angle) * 4.6],
+          threatId: event.threat,
+        })
+      }
+    }
   }
 
   const duration =
@@ -145,8 +274,27 @@ export function prepareSim(response: SimResponse): PreparedSim {
     outcome: response.outcome,
     meta: response.meta,
     explosions,
+    damage,
     threatKinds,
+    terminalTimes,
+    threatTrails,
+    interceptorTrails,
+    interceptorTargets,
   }
+}
+
+export function threatAt(prepared: PreparedSim, t: number, id: number): ThreatFrame | null {
+  if (prepared.frames.length === 0) return null
+  return prepared.frames[indexAt(prepared.frames, t)].threats.get(id) ?? null
+}
+
+export function interceptorAt(
+  prepared: PreparedSim,
+  t: number,
+  id: number,
+): InterceptorFrame | null {
+  if (prepared.frames.length === 0) return null
+  return prepared.frames[indexAt(prepared.frames, t)].interceptors.get(id) ?? null
 }
 
 export function stateCounts(
@@ -168,6 +316,22 @@ export function stateCounts(
     if (interceptor.active && interceptor.launched) inFlight += 1
   }
   return { counts, active, inFlight }
+}
+
+export function interceptorUsage(
+  prepared: PreparedSim,
+  t: number,
+): { launched: number; inFlight: number; remaining: number } {
+  if (prepared.frames.length === 0) return { launched: 0, inFlight: 0, remaining: 0 }
+  const frame = prepared.frames[indexAt(prepared.frames, t)]
+  let launched = 0
+  let inFlight = 0
+  for (const interceptor of frame.interceptors.values()) {
+    if (interceptor.launched) launched += 1
+    if (interceptor.launched && interceptor.active) inFlight += 1
+  }
+  const total = prepared.meta.config.interceptor.count
+  return { launched, inFlight, remaining: Math.max(0, total - launched) }
 }
 
 export function threatStatesAt(prepared: PreparedSim, t: number): Map<number, ThreatState> {

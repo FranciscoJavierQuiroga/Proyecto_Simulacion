@@ -41,7 +41,7 @@ class InterceptorConfig:
     count: int = 16
     speed: float = 900.0
     max_accel: float = 500.0
-    kill_radius: float = 35.0
+    kill_radius: float = 150.0
     kill_probability: float = 0.85
     max_flight_time: float = 35.0
 

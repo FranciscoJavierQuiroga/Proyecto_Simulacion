@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY sim ./sim
 COPY server ./server
 COPY configs ./configs
-COPY main.py LEEME.md ./
+COPY main.py README.md ./
 COPY --from=web /app/web/dist ./web/dist
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s \

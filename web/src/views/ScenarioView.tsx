@@ -1,8 +1,7 @@
 import { ControlPanel } from '../components/ControlPanel'
-import { EventLog } from '../components/EventLog'
 import { Hud } from '../components/Hud'
-import { Legend } from '../components/Legend'
 import { RadarInset } from '../components/RadarInset'
+import { SidePanel } from '../components/SidePanel'
 import { Timeline } from '../components/Timeline'
 import { ViewControls } from '../components/ViewControls'
 import { useStore } from '../store/useStore'
@@ -37,30 +36,31 @@ export function ScenarioView() {
         </div>
       )}
 
-      <div className="scene-overlay overlay-top-left">
-        <Hud />
-        <Legend />
-      </div>
-      <div className="scene-overlay overlay-top-right">
-        <ControlPanel />
-      </div>
-      <div className="scene-overlay overlay-bottom-left">
-        <EventLog />
-      </div>
-      <div className="scene-overlay overlay-bottom-center">
-        <section className="panel">
-          <div className="panel-body">
-            <ViewControls />
+      <div className="scenario-overlay">
+        <aside className="scenario-left">
+          <Hud />
+          <SidePanel />
+        </aside>
+
+        <aside className="scenario-right">
+          <RadarInset />
+          <ControlPanel />
+        </aside>
+
+        <div className="scenario-dock">
+          <div className="dock-inner">
+            <section className="panel">
+              <div className="panel-body">
+                <ViewControls />
+              </div>
+            </section>
+            <section className="panel">
+              <div className="panel-body">
+                <Timeline />
+              </div>
+            </section>
           </div>
-        </section>
-        <section className="panel">
-          <div className="panel-body">
-            <Timeline />
-          </div>
-        </section>
-      </div>
-      <div className="scene-overlay overlay-bottom-right">
-        <RadarInset />
+        </div>
       </div>
     </div>
   )

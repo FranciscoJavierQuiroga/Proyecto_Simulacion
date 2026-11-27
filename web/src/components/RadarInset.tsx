@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { MouseEvent } from 'react'
 import { indexAt } from '../lib/sim'
 import { stateColor } from '../lib/theme'
 import { useStore } from '../store/useStore'
@@ -10,6 +11,50 @@ export function RadarInset() {
   const prepared = useStore((state) => state.prepared)
   const time = useStore((state) => state.time)
   const config = useStore((state) => state.config)
+  const selectedThreat = useStore((state) => state.selectedThreatId)
+  const setSelectedThreat = useStore((state) => state.setSelectedThreat)
+
+  const selectThreatAtPoint = (x: number, y: number) => {
+    if (!prepared || !config || prepared.frames.length === 0) return
+    const center = SIZE / 2
+    const radius = SIZE / 2 - 12
+    const scale = radius / Math.max(config.radar.max_range, 1000)
+    const frame = prepared.frames[indexAt(prepared.frames, time)]
+    let nearest: number | null = null
+    let nearestDistance = 14
+
+    for (const threat of frame.threats.values()) {
+      const threatX = center + threat.pos[0] * scale
+      const threatY = center - threat.pos[1] * scale
+      const distance = Math.hypot(x - threatX, y - threatY)
+      if (distance < nearestDistance) {
+        nearest = threat.id
+        nearestDistance = distance
+      }
+    }
+    setSelectedThreat(nearest)
+  }
+
+  const selectThreatAtPointer = (event: MouseEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    if (rect.width <= 0) return
+    const factor = SIZE / rect.width
+    selectThreatAtPoint(
+      (event.clientX - rect.left) * factor,
+      (event.clientY - rect.top) * factor,
+    )
+  }
+
+  const selectNextThreat = () => {
+    if (!prepared || prepared.frames.length === 0) return
+    const threats = [...prepared.frames[indexAt(prepared.frames, time)].threats.values()]
+    if (threats.length === 0) {
+      setSelectedThreat(null)
+      return
+    }
+    const currentIndex = threats.findIndex((threat) => threat.id === selectedThreat)
+    setSelectedThreat(threats[(currentIndex + 1) % threats.length].id)
+  }
 
   useEffect(() => {
     const element = canvas.current
@@ -114,7 +159,19 @@ export function RadarInset() {
 
   return (
     <section className="panel radar">
-      <canvas ref={canvas} />
+      <canvas
+        ref={canvas}
+        role="button"
+        tabIndex={0}
+        aria-label="Radar 2D: selecciona una amenaza para abrir el inspector"
+        onClick={selectThreatAtPointer}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            selectNextThreat()
+          }
+        }}
+      />
       <div className="radar-caption">
         <span>Radar 2D</span>
         <span>barrido {config ? `${config.radar.sweep_period.toFixed(1)} s` : '—'}</span>

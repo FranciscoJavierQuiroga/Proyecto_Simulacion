@@ -144,6 +144,7 @@ def simulate(request: SimulateRequest) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail=f"No se pudo simular: {exc}") from exc
 
     elapsed_ms = (time.perf_counter() - started) * 1000.0
+    environment = result.environment
     return {
         "outcome": result.outcome,
         "events": result.events,
@@ -155,6 +156,16 @@ def simulate(request: SimulateRequest) -> dict[str, Any]:
             "n_frames": len(result.frames),
             "elapsed_ms": round(elapsed_ms, 2),
             "config": config.to_dict(),
+            "environment": {
+                "gravity": environment.gravity,
+                "air_density": environment.config.air_density,
+                "earth_radius": environment.config.earth_radius,
+                "radar_height": environment.config.radar_height,
+                "wind_speed": environment.wind_speed,
+                "wind_direction_deg": environment.wind_direction_deg,
+                "sea_state": environment.sea_state,
+                "wave_height": environment.wave_height,
+            },
         },
     }
 

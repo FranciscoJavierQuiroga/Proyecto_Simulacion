@@ -6,7 +6,7 @@ import numpy as np
 
 from .config import SimulationConfig
 from .environment import Environment
-from .fire_control import engagement_tti
+from .fire_control import engagement_tti, time_to_impact
 from .interceptor import Interceptor
 from .radar import Radar
 from .state_machine import TERMINAL_STATES, ThreatState, transition
@@ -39,7 +39,7 @@ class SimulationResult:
     frames: list[dict]
     events: list[dict]
     outcome: dict
-    environment: Environment | None = None
+    environment: Environment
 
 
 class Simulation:
@@ -64,12 +64,15 @@ class Simulation:
         total_steps = int(round(cfg.t_end / dt))
         for step in range(total_steps + 1):
             t = step * dt
+            previous_threat_positions = {
+                threat.id: threat.pos.copy() for threat in self.threats
+            }
             self._advance_threats(t, dt)
             self._terminal_checks(t)
             self._radar_sweep(t)
             self._evaluate_tracks(t)
             self._fire_control(t)
-            self._advance_interceptors(t, dt)
+            self._advance_interceptors(t, dt, previous_threat_positions)
             if record_frames and t + 1e-9 >= self._next_frame:
                 self.frames.append(self._snapshot(t))
                 self._next_frame += cfg.frame_interval
@@ -94,7 +97,7 @@ class Simulation:
             threat.update(dt, self.environment)
 
     def _terminal_checks(self, t: float) -> None:
-        ship_radius = self.config.threats.lethal_radius
+        ship_radius = self.config.threats.ship_hit_radius
         for threat in self.threats:
             if not threat.active or threat.state in TERMINAL_STATES:
                 continue
@@ -172,7 +175,7 @@ class Simulation:
     def _fire_control(self, t: float) -> None:
         fc = self.config.fire_control
         ic = self.config.interceptor
-        ship_radius = self.config.threats.lethal_radius
+        ship_radius = self.config.threats.ship_hit_radius
         used = len(self.interceptors)
         for threat in self.threats:
             if not threat.active or threat.state != ThreatState.EVALUATED_LETHAL:
@@ -202,7 +205,12 @@ class Simulation:
             threat.interceptors_fired += fc.salvo
             self._event(t, "engaged", threat.id, f"tti={tti:.1f}s")
 
-    def _advance_interceptors(self, t: float, dt: float) -> None:
+    def _advance_interceptors(
+        self,
+        t: float,
+        dt: float,
+        previous_threat_positions: dict[int, np.ndarray],
+    ) -> None:
         ic = self.config.interceptor
         kill_radius = ic.kill_radius
         for interceptor in self.interceptors:
@@ -216,7 +224,9 @@ class Simulation:
             interceptor.update(dt, t, target.pos, ic)
             if not interceptor.launched:
                 continue
-            distance = _segment_point_distance(previous, interceptor.pos, target.pos)
+            relative_start = previous - previous_threat_positions[target.id]
+            relative_end = interceptor.pos - target.pos
+            distance = _segment_point_distance(relative_start, relative_end, np.zeros(3))
             if distance <= kill_radius:
                 kill = True if self.deterministic else bool(
                     self.rng.random() < ic.kill_probability
@@ -231,6 +241,7 @@ class Simulation:
                 else:
                     interceptor.active = False
                     interceptor.failed = True
+                    self._event(t, "failed", target.id, "detonacion de proximidad sin neutralizacion")
                     self._reengage(target, t)
             elif interceptor.failed:
                 interceptor.active = False
@@ -247,6 +258,10 @@ class Simulation:
         for threat in self.threats:
             if t + 1e-9 < threat.spawn_time:
                 continue
+            tti: float | None = None
+            if threat.active and threat.state not in TERMINAL_STATES:
+                candidate = time_to_impact(threat, self.config.threats.ship_hit_radius)
+                tti = round(candidate, 2) if np.isfinite(candidate) else None
             threats.append(
                 {
                     "id": threat.id,
@@ -256,6 +271,10 @@ class Simulation:
                     "state": threat.state.value,
                     "lethal": bool(threat.lethal),
                     "active": bool(threat.active),
+                    "tti": tti,
+                    "engaged_by": int(threat.engaged_by),
+                    "range_m": round(float(np.linalg.norm(threat.pos[:2])), 2),
+                    "speed": round(float(np.linalg.norm(threat.vel)), 2),
                 }
             )
         interceptors = []
@@ -267,6 +286,7 @@ class Simulation:
                     "id": interceptor.id,
                     "target": interceptor.target_id,
                     "pos": [round(float(value), 2) for value in interceptor.pos],
+                    "vel": [round(float(value), 2) for value in interceptor.vel],
                     "active": bool(interceptor.active),
                     "launched": bool(interceptor.launched),
                 }

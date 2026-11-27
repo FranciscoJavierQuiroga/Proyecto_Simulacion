@@ -1,10 +1,9 @@
 import { Line } from '@react-three/drei'
 import { useMemo } from 'react'
-
-const RADII = [30, 60, 120, 240]
+import { SIM_SX } from '../lib/sim'
 
 function circle(radius: number, y = 0.14): [number, number, number][] {
-  const segments = 160
+  const segments = 180
   const points: [number, number, number][] = []
   for (let index = 0; index <= segments; index += 1) {
     const angle = (index / segments) * Math.PI * 2
@@ -13,39 +12,45 @@ function circle(radius: number, y = 0.14): [number, number, number][] {
   return points
 }
 
-export function RangeRings() {
-  const rings = useMemo(() => RADII.map((radius) => circle(radius)), [])
+export function RangeRings({ maxRange }: { maxRange: number }) {
+  const radii = useMemo(() => {
+    const outer = Math.max(60, maxRange * SIM_SX)
+    return [0.25, 0.5, 0.75, 1].map((fraction) => outer * fraction)
+  }, [maxRange])
+  const rings = useMemo(() => radii.map((radius) => circle(radius)), [radii])
+  const outer = radii[radii.length - 1]
+
   return (
     <group>
       {rings.map((points, index) => (
         <Line
-          key={RADII[index]}
+          key={radii[index]}
           points={points}
-          color={index === 0 ? '#155e75' : '#0e4b5c'}
+          color={index === rings.length - 1 ? '#155e75' : '#0e4b5c'}
           lineWidth={1}
           transparent
-          opacity={index === 0 ? 0.6 : 0.45}
+          opacity={index === rings.length - 1 ? 0.6 : 0.38}
         />
       ))}
       <Line
         points={[
-          [320, 0.16, 0],
-          [-320, 0.16, 0],
+          [outer * 1.15, 0.16, 0],
+          [-outer * 1.15, 0.16, 0],
         ]}
         color="#0e4b5c"
         lineWidth={1}
         transparent
-        opacity={0.3}
+        opacity={0.26}
       />
       <Line
         points={[
-          [0, 0.16, -260],
-          [0, 0.16, 260],
+          [0, 0.16, -outer * 1.15],
+          [0, 0.16, outer * 1.15],
         ]}
         color="#0e4b5c"
         lineWidth={1}
         transparent
-        opacity={0.3}
+        opacity={0.26}
       />
     </group>
   )

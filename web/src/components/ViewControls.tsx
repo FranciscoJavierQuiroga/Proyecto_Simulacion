@@ -1,5 +1,18 @@
 import { useStore, type CameraPreset, type Quality } from '../store/useStore'
 
+const PRESETS: [CameraPreset, string][] = [
+  ['cinematic', 'Cine'],
+  ['top', 'Cenital'],
+  ['chase', 'Persec.'],
+  ['follow', 'Seguir'],
+]
+
+const QUALITIES: [Quality, string][] = [
+  ['high', 'Alta'],
+  ['medium', 'Media'],
+  ['low', 'Baja'],
+]
+
 export function ViewControls() {
   const speed = useStore((state) => state.speed)
   const setSpeed = useStore((state) => state.setSpeed)
@@ -7,6 +20,9 @@ export function ViewControls() {
   const setQuality = useStore((state) => state.setQuality)
   const cameraPreset = useStore((state) => state.cameraPreset)
   const setCameraPreset = useStore((state) => state.setCameraPreset)
+  const selected = useStore((state) => state.selectedThreatId)
+  const impactCam = useStore((state) => state.impactCam)
+  const setImpactCam = useStore((state) => state.setImpactCam)
 
   return (
     <div className="view-controls">
@@ -29,17 +45,12 @@ export function ViewControls() {
       <div className="vc-group">
         <span className="vc-label">Cámara</span>
         <div className="segmented compact">
-          {(
-            [
-              ['cinematic', 'Cine'],
-              ['top', 'Cenital'],
-              ['chase', 'Persec.'],
-            ] as [CameraPreset, string][]
-          ).map(([value, label]) => (
+          {PRESETS.map(([value, label]) => (
             <button
               key={value}
               type="button"
               className={`segment${cameraPreset === value ? ' active' : ''}`}
+              disabled={value === 'follow' && selected === null}
               onClick={() => setCameraPreset(value)}
             >
               {label}
@@ -49,15 +60,29 @@ export function ViewControls() {
       </div>
 
       <div className="vc-group">
+        <span className="vc-label">Impacto</span>
+        <div className="segmented compact">
+          <button
+            type="button"
+            className={`segment${impactCam ? ' active' : ''}`}
+            onClick={() => setImpactCam(true)}
+          >
+            Sí
+          </button>
+          <button
+            type="button"
+            className={`segment${!impactCam ? ' active' : ''}`}
+            onClick={() => setImpactCam(false)}
+          >
+            No
+          </button>
+        </div>
+      </div>
+
+      <div className="vc-group">
         <span className="vc-label">Calidad</span>
         <div className="segmented compact">
-          {(
-            [
-              ['high', 'Alta'],
-              ['medium', 'Media'],
-              ['low', 'Baja'],
-            ] as [Quality, string][]
-          ).map(([value, label]) => (
+          {QUALITIES.map(([value, label]) => (
             <button
               key={value}
               type="button"

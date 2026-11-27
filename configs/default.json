@@ -34,7 +34,7 @@
     "count": 16,
     "speed": 900.0,
     "max_accel": 500.0,
-    "kill_radius": 35.0,
+    "kill_radius": 150.0,
     "kill_probability": 0.85,
     "max_flight_time": 35.0
   },

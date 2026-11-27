@@ -28,6 +28,15 @@ export default function App() {
       } else if (event.key === 'r' || event.key === 'R') {
         event.preventDefault()
         void state.restart()
+      } else if (event.key === 'f' || event.key === 'F') {
+        if (state.selectedThreatId !== null) {
+          event.preventDefault()
+          state.setCameraPreset('follow')
+        }
+      } else if (event.key === 'c' || event.key === 'C') {
+        state.setCameraPreset('cinematic')
+      } else if (event.key === 'Escape') {
+        state.setSelectedThreat(null)
       }
     }
     window.addEventListener('keydown', onKeyDown)

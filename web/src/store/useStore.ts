@@ -12,7 +12,14 @@ import { prepareSim, type PreparedSim } from '../lib/sim'
 
 export type View = 'scenario' | 'montecarlo' | 'validation' | 'help'
 export type Quality = 'high' | 'medium' | 'low'
-export type CameraPreset = 'cinematic' | 'top' | 'chase'
+export type CameraPreset = 'cinematic' | 'top' | 'chase' | 'follow'
+
+export interface ImpactSignal {
+  id: number
+  pos: [number, number, number]
+  magnitude: number
+  kind: 'kill' | 'hit'
+}
 
 export function initialView(): View {
   if (typeof window === 'undefined') return 'scenario'
@@ -39,6 +46,9 @@ interface AppStore {
   targetTime: number
   quality: Quality
   cameraPreset: CameraPreset
+  selectedThreatId: number | null
+  impactCam: boolean
+  impact: ImpactSignal | null
   job: JobView | null
   mc: MonteCarloResult | null
   mcCached: boolean
@@ -56,6 +66,9 @@ interface AppStore {
   setTime: (time: number) => void
   setQuality: (quality: Quality) => void
   setCameraPreset: (preset: CameraPreset) => void
+  setSelectedThreat: (id: number | null) => void
+  setImpactCam: (enabled: boolean) => void
+  triggerImpact: (pos: [number, number, number], magnitude: number, kind: 'kill' | 'hit') => void
   runMonteCarlo: (runs: number) => Promise<void>
   loadCachedMonteCarlo: () => Promise<void>
   loadValidation: () => Promise<void>
@@ -102,6 +115,9 @@ export const useStore = create<AppStore>()((set, get) => ({
   targetTime: 0,
   quality: 'high',
   cameraPreset: 'cinematic',
+  selectedThreatId: null,
+  impactCam: true,
+  impact: null,
   job: null,
   mc: null,
   mcCached: false,
@@ -160,6 +176,8 @@ export const useStore = create<AppStore>()((set, get) => ({
         playing: true,
         loading: false,
         connected: true,
+        selectedThreatId: null,
+        impact: null,
       })
     } catch (error) {
       set({ error: errorMessage(error), loading: false })
@@ -193,6 +211,15 @@ export const useStore = create<AppStore>()((set, get) => ({
   setQuality: (quality) => set({ quality }),
 
   setCameraPreset: (cameraPreset) => set({ cameraPreset }),
+
+  setSelectedThreat: (selectedThreatId) => set({ selectedThreatId }),
+
+  setImpactCam: (impactCam) => set({ impactCam }),
+
+  triggerImpact: (pos, magnitude, kind) =>
+    set((state) => ({
+      impact: { id: (state.impact?.id ?? 0) + 1, pos, magnitude, kind },
+    })),
 
   runMonteCarlo: async (runs) => {
     const config = get().config

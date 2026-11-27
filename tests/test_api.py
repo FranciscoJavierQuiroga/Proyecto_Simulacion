@@ -58,6 +58,8 @@ def test_simulate() -> None:
     assert body["meta"]["n_frames"] == len(body["frames"])
     assert body["meta"]["config"]["mode"] == "deterministic"
     assert body["meta"]["config"]["fire_control"]["salvo"] == 2
+    assert body["meta"]["environment"]["wind_speed"] == 0.0
+    assert "sea_state" in body["meta"]["environment"]
 
 
 def test_simulate_rejects_unknown_override() -> None:

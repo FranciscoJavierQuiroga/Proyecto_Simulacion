@@ -6,12 +6,12 @@ export function Effects({ quality }: { quality: Quality }) {
   return (
     <EffectComposer multisampling={quality === 'high' ? 4 : 0} enableNormalPass={false}>
       <Bloom
-        intensity={quality === 'high' ? 0.85 : 0.55}
-        luminanceThreshold={0.2}
-        luminanceSmoothing={0.35}
+        intensity={quality === 'high' ? 0.7 : 0.45}
+        luminanceThreshold={0.42}
+        luminanceSmoothing={0.4}
         mipmapBlur
       />
-      <Vignette eskil={false} offset={0.22} darkness={0.72} />
+      <Vignette eskil={false} offset={0.22} darkness={0.78} />
     </EffectComposer>
   )
 }

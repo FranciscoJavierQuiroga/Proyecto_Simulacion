@@ -11,19 +11,72 @@ interface FormState {
   salvo: number
   wind: number
   sea: number
+  windDirection: number
   mode: 'deterministic' | 'stochastic'
+  arrival: number
+  ballistic: number
+  radarRange: number
+  radarSweep: number
+  latency: number
+  killProb: number
+  speed: number
 }
 
 const EMPTY: FormState = {
   na: 5,
   seed: 20261126,
   tti: 45,
-  kill: 35,
+  kill: 150,
   interceptors: 16,
   salvo: 1,
   wind: 0,
   sea: 0,
+  windDirection: 0,
   mode: 'stochastic',
+  arrival: 6,
+  ballistic: 0.5,
+  radarRange: 40,
+  radarSweep: 1,
+  latency: 2,
+  killProb: 0.85,
+  speed: 900,
+}
+
+function NumberField({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  id: string
+  label: string
+  value: number
+  min?: number
+  max?: number
+  step?: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="input"
+        type="number"
+        min={min}
+        max={max}
+        step={step ?? 1}
+        value={value}
+        onChange={(event) => {
+          const parsed = Number(event.target.value)
+          if (Number.isFinite(parsed)) onChange(parsed)
+        }}
+      />
+    </div>
+  )
 }
 
 export function ControlPanel() {
@@ -48,15 +101,19 @@ export function ControlPanel() {
       salvo: config.fire_control.salvo,
       wind: config.environment.wind_speed,
       sea: config.environment.sea_state,
+      windDirection: config.environment.wind_direction_deg,
       mode: config.mode === 'deterministic' ? 'deterministic' : 'stochastic',
+      arrival: config.threats.arrival_interval,
+      ballistic: config.threats.ballistic_fraction,
+      radarRange: config.radar.max_range / 1000,
+      radarSweep: config.radar.sweep_period,
+      latency: config.fire_control.latency,
+      killProb: config.interceptor.kill_probability,
+      speed: config.interceptor.speed,
     })
   }, [config])
 
   const update = (patch: Partial<FormState>) => setForm((prev) => ({ ...prev, ...patch }))
-  const numberValue = (value: string): number | null => {
-    const parsed = Number(value)
-    return Number.isFinite(parsed) ? parsed : null
-  }
 
   const apply = () => {
     void applyAndRun({
@@ -67,175 +124,210 @@ export function ControlPanel() {
       interceptors: form.interceptors,
       salvo: form.salvo,
       wind_speed: form.wind,
+      wind_direction: form.windDirection,
       sea_state: form.sea,
       mode: form.mode,
+      'threats.arrival_interval': form.arrival,
+      'threats.ballistic_fraction': form.ballistic,
+      'radar.max_range': form.radarRange * 1000,
+      'radar.sweep_period': form.radarSweep,
+      'fire_control.latency': form.latency,
+      'interceptor.kill_probability': form.killProb,
+      'interceptor.speed': form.speed,
     })
   }
 
   return (
-    <section className="panel">
+    <section className="panel control-panel">
       <div className="panel-head">
         <span className="panel-title">Control de simulación</span>
         <span className="panel-sub">A7</span>
       </div>
       <div className="panel-body">
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="na">N_a (atacantes)</label>
-            <input
-              id="na"
-              className="input"
-              type="number"
-              min={1}
-              max={60}
-              step={1}
-              value={form.na}
-              onChange={(event) => {
-                const value = numberValue(event.target.value)
-                if (value !== null) update({ na: Math.round(value) })
-              }}
-            />
+        <details className="section" open>
+          <summary>Escenario</summary>
+          <div className="section-body">
+            <div className="field-row">
+              <NumberField
+                id="na"
+                label="N_a (atacantes)"
+                value={form.na}
+                min={1}
+                max={60}
+                onChange={(value) => update({ na: Math.round(value) })}
+              />
+              <NumberField
+                id="seed"
+                label="Semilla"
+                value={form.seed}
+                onChange={(value) => update({ seed: Math.round(value) })}
+              />
+            </div>
+            <div className="field-row">
+              <NumberField
+                id="arrival"
+                label="Intervalo llegada (s)"
+                value={form.arrival}
+                min={0.5}
+                step={0.5}
+                onChange={(value) => update({ arrival: value })}
+              />
+              <NumberField
+                id="ballistic"
+                label="Fracción balística"
+                value={form.ballistic}
+                min={0}
+                max={1}
+                step={0.05}
+                onChange={(value) => update({ ballistic: value })}
+              />
+            </div>
+            <div className="field">
+              <label>Modo</label>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`segment${form.mode === 'deterministic' ? ' active' : ''}`}
+                  onClick={() => update({ mode: 'deterministic' })}
+                >
+                  Determinístico
+                </button>
+                <button
+                  type="button"
+                  className={`segment${form.mode === 'stochastic' ? ' active' : ''}`}
+                  onClick={() => update({ mode: 'stochastic' })}
+                >
+                  Estocástico
+                </button>
+              </div>
+            </div>
           </div>
-          <div className="field">
-            <label htmlFor="seed">Semilla</label>
-            <input
-              id="seed"
-              className="input"
-              type="number"
-              step={1}
-              value={form.seed}
-              onChange={(event) => {
-                const value = numberValue(event.target.value)
-                if (value !== null) update({ seed: Math.round(value) })
-              }}
-            />
-          </div>
-        </div>
+        </details>
 
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="tti">TTI máx (s)</label>
-            <input
-              id="tti"
-              className="input"
-              type="number"
-              min={1}
-              max={120}
-              step={1}
-              value={form.tti}
-              onChange={(event) => {
-                const value = numberValue(event.target.value)
-                if (value !== null) update({ tti: value })
-              }}
+        <details className="section" open>
+          <summary>Defensa</summary>
+          <div className="section-body">
+            <div className="field-row">
+              <NumberField
+                id="tti"
+                label="TTI máx (s)"
+                value={form.tti}
+                min={1}
+                max={120}
+                onChange={(value) => update({ tti: value })}
+              />
+              <NumberField
+                id="kill"
+                label="R_kill (m)"
+                value={form.kill}
+                min={5}
+                step={5}
+                onChange={(value) => update({ kill: value })}
+              />
+            </div>
+            <div className="field-row">
+              <NumberField
+                id="interceptors"
+                label="Interceptores"
+                value={form.interceptors}
+                min={1}
+                max={80}
+                onChange={(value) => update({ interceptors: Math.round(value) })}
+              />
+              <NumberField
+                id="salvo"
+                label="Salva"
+                value={form.salvo}
+                min={1}
+                max={4}
+                onChange={(value) => update({ salvo: Math.round(value) })}
+              />
+            </div>
+            <div className="field-row">
+              <NumberField
+                id="latency"
+                label="Latencia (s)"
+                value={form.latency}
+                min={0}
+                step={0.5}
+                onChange={(value) => update({ latency: value })}
+              />
+              <NumberField
+                id="killProb"
+                label="P_kill"
+                value={form.killProb}
+                min={0}
+                max={1}
+                step={0.05}
+                onChange={(value) => update({ killProb: value })}
+              />
+            </div>
+            <NumberField
+              id="speed"
+              label="Velocidad interceptor (m/s)"
+              value={form.speed}
+              min={100}
+              step={50}
+              onChange={(value) => update({ speed: value })}
             />
           </div>
-          <div className="field">
-            <label htmlFor="kill">R_kill (m)</label>
-            <input
-              id="kill"
-              className="input"
-              type="number"
-              min={5}
-              step={5}
-              value={form.kill}
-              onChange={(event) => {
-                const value = numberValue(event.target.value)
-                if (value !== null) update({ kill: value })
-              }}
-            />
-          </div>
-        </div>
+        </details>
 
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="interceptors">Interceptores</label>
-            <input
-              id="interceptors"
-              className="input"
-              type="number"
-              min={1}
-              max={80}
-              step={1}
-              value={form.interceptors}
-              onChange={(event) => {
-                const value = numberValue(event.target.value)
-                if (value !== null) update({ interceptors: Math.round(value) })
-              }}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="salvo">Salva</label>
-            <input
-              id="salvo"
-              className="input"
-              type="number"
-              min={1}
-              max={4}
-              step={1}
-              value={form.salvo}
-              onChange={(event) => {
-                const value = numberValue(event.target.value)
-                if (value !== null) update({ salvo: Math.round(value) })
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="wind">Viento (m/s)</label>
-            <input
-              id="wind"
-              className="input"
-              type="number"
+        <details className="section">
+          <summary>Ambiente y radar</summary>
+          <div className="section-body">
+            <div className="field-row">
+              <NumberField
+                id="wind"
+                label="Viento (m/s)"
+                value={form.wind}
+                min={0}
+                onChange={(value) => update({ wind: value })}
+              />
+              <NumberField
+                id="sea"
+                label="Oleaje (mar)"
+                value={form.sea}
+                min={0}
+                max={6}
+                onChange={(value) => update({ sea: value })}
+              />
+            </div>
+            <NumberField
+              id="windDirection"
+              label="Dirección del viento (°)"
+              value={form.windDirection}
               min={0}
-              step={1}
-              value={form.wind}
-              onChange={(event) => {
-                const value = numberValue(event.target.value)
-                if (value !== null) update({ wind: value })
-              }}
+              max={360}
+              onChange={(value) => update({ windDirection: value % 360 })}
             />
+            <div className="field-row">
+              <NumberField
+                id="radarRange"
+                label="Alcance radar (km)"
+                value={form.radarRange}
+                min={5}
+                max={120}
+                step={5}
+                onChange={(value) => update({ radarRange: value })}
+              />
+              <NumberField
+                id="radarSweep"
+                label="Barrido radar (s)"
+                value={form.radarSweep}
+                min={0.2}
+                max={5}
+                step={0.1}
+                onChange={(value) => update({ radarSweep: value })}
+              />
+            </div>
+            <p className="note">
+              El oleaje y el viento se reflejan en la escena: altura de olas, humo y estelas.
+            </p>
           </div>
-          <div className="field">
-            <label htmlFor="sea">Oleaje (mar)</label>
-            <input
-              id="sea"
-              className="input"
-              type="number"
-              min={0}
-              max={6}
-              step={1}
-              value={form.sea}
-              onChange={(event) => {
-                const value = numberValue(event.target.value)
-                if (value !== null) update({ sea: value })
-              }}
-            />
-          </div>
-        </div>
+        </details>
 
-        <div className="field">
-          <label>Modo</label>
-          <div className="segmented">
-            <button
-              type="button"
-              className={`segment${form.mode === 'deterministic' ? ' active' : ''}`}
-              onClick={() => update({ mode: 'deterministic' })}
-            >
-              Determinístico
-            </button>
-            <button
-              type="button"
-              className={`segment${form.mode === 'stochastic' ? ' active' : ''}`}
-              onClick={() => update({ mode: 'stochastic' })}
-            >
-              Estocástico
-            </button>
-          </div>
-        </div>
-
-        <div className="btn-row" style={{ marginTop: 4 }}>
+        <div className="btn-row" style={{ marginTop: 6 }}>
           <button type="button" className="btn primary" onClick={apply} disabled={loading}>
             {loading ? 'Simulando…' : 'Aplicar y simular'}
           </button>
@@ -268,10 +360,8 @@ export function ControlPanel() {
           />
         </div>
 
-        <div className="hr" />
-
         <p className="note" style={{ marginTop: 8 }}>
-          Los parámetros se aplican sin recompilar. <strong>Guardar JSON</strong> exporta la
+          Todos los parámetros se aplican sin recompilar. <strong>Guardar JSON</strong> exporta la
           configuración resuelta y <strong>Cargar JSON</strong> la reutiliza.
         </p>
       </div>

@@ -86,12 +86,17 @@ export interface ThreatFrame {
   state: ThreatState
   lethal: boolean
   active: boolean
+  tti: number | null
+  engaged_by: number
+  range_m: number
+  speed: number
 }
 
 export interface InterceptorFrame {
   id: number
   target: number
   pos: [number, number, number]
+  vel: [number, number, number]
   active: boolean
   launched: boolean
 }
@@ -131,6 +136,7 @@ export interface SimMeta {
   n_frames: number
   elapsed_ms: number
   config: SimConfig
+  environment: EnvironmentConfig
 }
 
 export interface SimResponse {
