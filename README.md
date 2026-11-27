@@ -7,6 +7,7 @@ Simulación de los subsistemas de defensa, ataque y ambiente de una cúpula de h
 - **Docente:** Juan Camilo González Silva
 - **Integrantes:** Karolain Giraldo
 - **Fecha:** 27 de noviembre de 2026
+- **Link** https://proyecto-simulacion-ct9w.onrender.com/
 
 > 
 
@@ -200,6 +201,3 @@ El Markdown (docs/documento.md) es la fuente única: documento.pdf y documento.d
 
 ## 
 
-## **11. Declaración de uso de herramientas de IA**
-
-*(Describir qué partes se apoyaron con IA —redacción de borradores, generación de código base, revisión— y cómo se verificaron: pruebas unitarias, validación numérica, revisión manual y sustentación. El estudiante asume la responsabilidad de todo el contenido.)*
