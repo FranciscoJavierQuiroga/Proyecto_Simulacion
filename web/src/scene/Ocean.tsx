@@ -1,30 +1,91 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { simClock } from '../lib/clock'
+import { MOON_DIRECTION } from '../lib/sky'
+import { amplitudeScale } from '../lib/waves'
+import { useStore } from '../store/useStore'
 
 const vertexShader = /* glsl */ `
 uniform float uTime;
-uniform float uSea;
-varying vec3 vWorld;
-varying float vWave;
+uniform float uAmp;
+uniform vec4 uRipples[3];
 
-float swell(vec2 p) {
-  float amp = 0.1 + uSea * 0.018;
-  float wave = sin(p.x * 0.019 + uTime * 0.42) * 1.15 * amp
-             + sin(p.y * 0.023 - uTime * 0.34) * 0.85 * amp
-             + sin((p.x + p.y) * 0.011 + uTime * 0.26) * 1.4 * amp;
-  return wave;
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying float vHeight;
+
+// Ola de Gerstner: desplaza en horizontal y vertical y acumula tangente/binormal
+// para obtener la normal real de la superficie.
+void addWave(
+  vec2 p,
+  vec2 dir,
+  float wavelength,
+  float amplitude,
+  float steepness,
+  float phase,
+  inout vec3 disp,
+  inout vec3 tang,
+  inout vec3 binorm
+) {
+  float k = 6.2831853 / wavelength;
+  float omega = sqrt(9.81 * k);
+  float f = k * dot(dir, p) - omega * uTime + phase;
+  float s = sin(f);
+  float c = cos(f);
+  float a = amplitude * uAmp;
+  float ka = k * a;
+
+  disp.x += steepness * a * dir.x * c;
+  disp.z += steepness * a * dir.y * c;
+  disp.y += a * s;
+
+  tang.x += -steepness * ka * dir.x * dir.x * s;
+  tang.y += ka * dir.x * c;
+  tang.z += -steepness * ka * dir.x * dir.y * s;
+
+  binorm.x += -steepness * ka * dir.x * dir.y * s;
+  binorm.y += ka * dir.y * c;
+  binorm.z += -steepness * ka * dir.y * dir.y * s;
 }
 
 void main() {
+  // El plano está rotado -90° en X: (x, y) local equivale a (x, -z) de mundo.
+  vec2 p = vec2(position.x, -position.y);
+  float fade = 1.0 - smoothstep(420.0, 1600.0, length(p));
+
+  vec3 disp = vec3(0.0);
+  vec3 tang = vec3(1.0, 0.0, 0.0);
+  vec3 binorm = vec3(0.0, 0.0, 1.0);
+
+  addWave(p, vec2(0.9203, 0.3912), 380.0, 0.55, 0.6, 0.0, disp, tang, binorm);
+  addWave(p, vec2(-0.42, 0.9075), 230.0, 0.32, 0.55, 1.9, disp, tang, binorm);
+  addWave(p, vec2(0.31, -0.9508), 140.0, 0.17, 0.5, 3.4, disp, tang, binorm);
+  addWave(p, vec2(-0.7784, -0.6277), 82.0, 0.09, 0.45, 5.1, disp, tang, binorm);
+
+  disp *= fade;
+  tang = mix(vec3(1.0, 0.0, 0.0), tang, fade);
+  binorm = mix(vec3(0.0, 0.0, 1.0), binorm, fade);
+
+  // Ondas expansivas de los impactos sobre el agua.
+  for (int i = 0; i < 3; i++) {
+    vec4 ripple = uRipples[i];
+    if (ripple.w <= 0.0) continue;
+    float d = distance(p, ripple.xy);
+    float front = ripple.z * 34.0;
+    float band = exp(-abs(d - front) * 0.2) * exp(-ripple.z * 0.9);
+    disp.y += sin((d - front) * 0.28) * 0.35 * band * fade;
+  }
+
   vec3 pos = position;
-  float d = length(pos.xy);
-  float fade = 1.0 - smoothstep(260.0, 1500.0, d);
-  float wave = swell(pos.xy) * fade;
-  pos.z += wave;
-  vWave = wave;
+  pos.x += disp.x;
+  pos.y -= disp.z;
+  pos.z += disp.y;
+
   vec4 world = modelMatrix * vec4(pos, 1.0);
   vWorld = world.xyz;
+  vNormal = normalize(cross(binorm, tang));
+  vHeight = disp.y;
   gl_Position = projectionMatrix * viewMatrix * world;
 }
 `
@@ -32,15 +93,18 @@ void main() {
 const fragmentShader = /* glsl */ `
 uniform vec3 uDeep;
 uniform vec3 uShallow;
-uniform vec3 uSky;
-uniform vec3 uSunDir;
+uniform vec3 uHorizon;
+uniform vec3 uMoonDir;
 uniform float uTime;
-uniform float uSea;
+uniform float uAmp;
 uniform float uWind;
 uniform float uRadarR;
 uniform float uSweep;
+uniform vec4 uRipples[3];
+
 varying vec3 vWorld;
-varying float vWave;
+varying vec3 vNormal;
+varying float vHeight;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -57,52 +121,67 @@ float noise(vec2 p) {
   );
 }
 
-vec3 normalAt(vec2 p, float distanceFade) {
-  float amp = 0.1 + uSea * 0.018;
-  float dwx = cos(p.x * 0.019 + uTime * 0.42) * 1.15 * amp * 0.019
-            + cos((p.x + p.y) * 0.011 + uTime * 0.26) * 1.4 * amp * 0.011;
-  float dwy = cos(p.y * 0.023 - uTime * 0.34) * 0.85 * amp * 0.023
-            + cos((p.x + p.y) * 0.011 + uTime * 0.26) * 1.4 * amp * 0.011;
-
-  // ripples de detalle, desvanecidas con la distancia para evitar aliasing
-  vec2 q = p * 0.55 + vec2(uTime * 0.18, uTime * 0.12);
-  float n1 = noise(q);
-  float n2 = noise(q + vec2(0.35, 0.18));
-  float detail = (n1 - n2) * 0.55 * distanceFade * (0.35 + uSea * 0.4);
-  dwx += detail;
-  dwy += detail * 0.7;
-
-  return normalize(vec3(-dwx, 1.0, -dwy));
-}
-
 void main() {
   vec3 viewDir = normalize(cameraPosition - vWorld);
   float distanceToOrigin = length(vWorld.xz);
-  float distanceFade = 1.0 - smoothstep(30.0, 320.0, distanceToOrigin);
-  vec3 normal = normalAt(vWorld.xz, distanceFade);
+  float distanceFade = 1.0 - smoothstep(40.0, 460.0, distanceToOrigin);
 
-  float fresnel = pow(1.0 - clamp(dot(viewDir, normal), 0.0, 1.0), 3.2);
-  float diffuse = max(dot(normal, uSunDir), 0.0);
+  vec3 normal = normalize(vNormal);
 
-  vec3 color = mix(uDeep, uShallow, clamp(fresnel * 0.55 + 0.12, 0.0, 1.0));
-  color += uSky * fresnel * 0.35;
-  color += vec3(0.012, 0.045, 0.062) * diffuse;
+  // Detalle fino: rizado procedimental que no necesita geometría.
+  vec2 q = vWorld.xz * 0.35 + vec2(uTime * 0.12, uTime * 0.09);
+  float n1 = noise(q);
+  float n2 = noise(q + vec2(0.4, 0.2));
+  float n3 = noise(vWorld.xz * 1.35 + vec2(uTime * 0.22, -uTime * 0.16));
+  normal.x += ((n1 - n2) * 0.46 + (n3 - 0.5) * 0.1) * distanceFade;
+  normal.z += ((n2 - n1) * 0.34 + (n3 - 0.5) * 0.08) * distanceFade;
 
-  // brillo especular fino y contenido
-  vec3 reflected = reflect(-viewDir, normal);
-  float specular = pow(max(dot(reflected, uSunDir), 0.0), 420.0);
-  color += vec3(0.25, 0.48, 0.58) * specular * 0.35 * (0.4 + 0.6 * distanceFade);
+  // Normales de las ondas expansivas de impacto.
+  for (int i = 0; i < 3; i++) {
+    vec4 ripple = uRipples[i];
+    if (ripple.w <= 0.0) continue;
+    vec2 delta = vWorld.xz - ripple.xy;
+    float d = length(delta);
+    float front = ripple.z * 34.0;
+    float band = exp(-abs(d - front) * 0.22) * exp(-ripple.z * 0.9);
+    normal.xz += normalize(delta + vec2(0.0001)) * sin((d - front) * 0.28) * band * 0.4;
+  }
+  normal = normalize(normal);
 
-  // espuma tenue en las crestas cercanas
-  float crest = smoothstep(0.28, 0.65, vWave);
-  float foam = crest * distanceFade * (0.05 + 0.08 * uSea);
-  color += vec3(0.2, 0.34, 0.38) * foam;
+  float fresnel = pow(1.0 - clamp(dot(viewDir, normal), 0.0, 1.0), 3.4);
+  float diffuse = max(dot(normal, uMoonDir), 0.0);
 
-  // viento: pequeñas vetas de espuma
+  vec3 color = mix(uDeep, uShallow, clamp(fresnel * 0.6 + 0.1, 0.0, 1.0));
+  color += mix(uHorizon, uShallow, 0.4) * fresnel * 0.42;
+  color += vec3(0.02, 0.06, 0.08) * diffuse;
+
+  // Reflejo de la luna: un lobo ancho de bruma y otro estrecho y brillante.
+  // El especular usa una normal más suave para que el sendero de luz no se
+  // rompa en motas de aliasing.
+  vec3 specNormal = normalize(vNormal);
+  vec3 reflected = reflect(-viewDir, specNormal);
+  float moonAlign = max(dot(reflected, uMoonDir), 0.0);
+  float specTight = pow(moonAlign, 300.0);
+  float specWide = pow(moonAlign, 42.0);
+  color += vec3(0.6, 0.78, 0.9) * specTight * 0.45 * (0.5 + 0.5 * distanceFade);
+  color += vec3(0.05, 0.1, 0.12) * specWide * 0.16;
+
+  // Subsuperficie: solo las crestas más altas dejan pasar algo de luz.
+  float crest = smoothstep(0.55, 1.05, vHeight / max(0.15, uAmp * 1.5));
+  color += vec3(0.02, 0.07, 0.075) * crest * 0.45;
+
+  // Espuma física según la pendiente real del oleaje y el viento.
+  float slope = length(vNormal.xz);
+  float wind = clamp(uWind / 18.0, 0.0, 1.0);
+  float foam = smoothstep(0.008, 0.028, slope) * (0.15 + 0.85 * wind);
+  foam *= 0.25 + 0.75 * (1.0 - smoothstep(0.0, 900.0, distanceToOrigin));
+  color += vec3(0.16, 0.28, 0.32) * foam * 0.22;
+
+  // Vetas de espuma arrastradas por el viento.
   float streak = smoothstep(0.72, 0.94, noise(vWorld.xz * 0.12 + uTime * 0.06));
-  color += vec3(0.08, 0.16, 0.18) * streak * clamp(uWind / 30.0, 0.0, 1.0) * distanceFade * 0.6;
+  color += vec3(0.08, 0.16, 0.18) * streak * wind * distanceFade * 0.5;
 
-  // retícula de alcance radar pintada sobre el agua
+  // Retícula de alcance radar pintada sobre el agua.
   float d = length(vWorld.xz);
   float lineW = max(fwidth(d) * 1.4, 0.35);
   float rings = 0.0;
@@ -116,7 +195,7 @@ void main() {
   float gridFade = 1.0 - smoothstep(uRadarR * 0.65, uRadarR * 1.18, d);
   color += vec3(0.02, 0.15, 0.19) * (rings + cross) * gridFade * 0.55;
 
-  // barrido radar
+  // Barrido radar.
   float angle = atan(vWorld.z, vWorld.x);
   float diff = mod(uSweep - angle + 3.14159265, 6.2831853);
   float sector = smoothstep(0.55, 0.0, diff) * step(d, uRadarR);
@@ -125,8 +204,11 @@ void main() {
   color += vec3(0.03, 0.2, 0.24) * sector * sweepFade * 0.16;
   color += vec3(0.15, 0.55, 0.62) * leading * sweepFade * 0.22;
 
-  color = mix(color, vec3(0.004, 0.016, 0.028), smoothstep(240.0, 1500.0, distanceToOrigin));
-  color = mix(color, vec3(0.02, 0.075, 0.105), smoothstep(1500.0, 4200.0, distanceToOrigin));
+  // El mar lejano se funde con el horizonte del cielo.
+  color = mix(color, uHorizon, smoothstep(1200.0, 4200.0, distanceToOrigin));
+
+  // Dithering: evita bandas en el degradado del horizonte.
+  color += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
 
   gl_FragColor = vec4(color, 1.0);
 }
@@ -152,30 +234,48 @@ export function Ocean({
   const uniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uSea: { value: 0 },
-      uWind: { value: 0 },
+      uAmp: { value: amplitudeScale(seaState) },
+      uWind: { value: windSpeed },
       uRadarR: { value: radarRadius },
       uSweep: { value: 0 },
       uDeep: { value: new THREE.Color('#01070d') },
-      uShallow: { value: new THREE.Color('#062330') },
-      uSky: { value: new THREE.Color('#0b2a38') },
-      uSunDir: { value: new THREE.Vector3(0.42, 0.55, -0.72).normalize() },
+      uShallow: { value: new THREE.Color('#06252f') },
+      uHorizon: { value: new THREE.Color('#0a2431') },
+      uMoonDir: { value: MOON_DIRECTION.clone() },
+      uRipples: {
+        value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()],
+      },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
 
   useFrame((state, delta) => {
-    if (!material.current) return
-    material.current.uniforms.uTime.value = state.clock.elapsedTime
-    material.current.uniforms.uRadarR.value +=
-      (radarRadius - material.current.uniforms.uRadarR.value) * 0.08
+    const current = material.current
+    if (!current) return
+    current.uniforms.uTime.value = state.clock.elapsedTime
+    current.uniforms.uAmp.value = amplitudeScale(seaState)
+    current.uniforms.uWind.value += (windSpeed - current.uniforms.uWind.value) * 0.02
+    current.uniforms.uRadarR.value += (radarRadius - current.uniforms.uRadarR.value) * 0.08
     if (playing) sweep.current += (delta / Math.max(0.2, sweepPeriod)) * Math.PI * 2
-    material.current.uniforms.uSweep.value = sweep.current
-    material.current.uniforms.uSea.value +=
-      (seaState - material.current.uniforms.uSea.value) * 0.02
-    material.current.uniforms.uWind.value +=
-      (windSpeed - material.current.uniforms.uWind.value) * 0.02
+    current.uniforms.uSweep.value = sweep.current
+
+    // Rizos de los impactos que cayeron al agua en los últimos segundos.
+    const ripples = current.uniforms.uRipples.value as THREE.Vector4[]
+    ripples.forEach((item) => item.set(0, 0, 0, 0))
+    const prepared = useStore.getState().prepared
+    if (prepared) {
+      const now = simClock.current
+      let slot = 0
+      for (let i = prepared.explosions.length - 1; i >= 0 && slot < ripples.length; i -= 1) {
+        const explosion = prepared.explosions[i]
+        if (!explosion.water) continue
+        const age = now - explosion.t
+        if (age <= 0 || age > 4.5) continue
+        ripples[slot].set(explosion.pos[0], explosion.pos[2], age, 1)
+        slot += 1
+      }
+    }
   })
 
   return (

@@ -129,9 +129,14 @@ daño persistente en el buque (fuego, humo, ennegrecido y escora).
 | Impacto | rojo | impactó el buque |
 | Pasada | gris | pasó de largo sin impacto |
 
+El rojo institucional de la interfaz (pestañas, botones) es independiente del rojo de estado: este
+último se reserva para impactos reales, y las métricas neutras se muestran en blanco.
+
 **Escena 3D:** la estela sólida marca la trayectoria recorrida y su color el estado; el humo indica
 la altitud y los misiles rasantes dejan espuma sobre el agua. La cúpula punteada y los anillos
-alrededor del buque representan la zona de defensa cercana.
+alrededor del buque representan la zona de defensa cercana. El mar usa olas de Gerstner con
+flotación real del casco (arfada, cabeceo y balanceo) y espuma según la pendiente; el cielo tiene
+luna baja con halo, nubes en dos capas y estrellas.
 
 **Radar 2D:** anillos cada 10 km hasta 40 km con barrido de 1 s y el buque en el centro. Cada
 contacto se colorea por estado; al hacer clic se selecciona y se resalta con un anillo.

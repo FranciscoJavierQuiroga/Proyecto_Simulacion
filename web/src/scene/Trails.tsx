@@ -8,6 +8,7 @@ import { smokeTexture } from './textures'
 
 const THREAT_WINDOW = 90
 const INTERCEPTOR_WINDOW = 70
+const PUFF_WINDOW = 26
 
 function buildPositions(trail: PreparedTrail): Float32Array {
   const array = new Float32Array(trail.points.length * 3)
@@ -85,7 +86,7 @@ function ThreatTrail({
         size: 3.4,
         sizeAttenuation: true,
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.2,
         depthWrite: false,
         toneMapped: false,
       }),
@@ -119,7 +120,7 @@ function ThreatTrail({
     const visible = count < 2 ? 0 : count - start
     geometry.setDrawRange(start, visible)
     const puffCount = Math.ceil(count / 2)
-    const puffStart = Math.max(0, puffCount - Math.floor(THREAT_WINDOW / 2))
+    const puffStart = Math.max(0, puffCount - PUFF_WINDOW)
     const smokePositions = smokeGeometry.getAttribute('position') as THREE.BufferAttribute
     const smokeArray = smokePositions.array as Float32Array
     for (let index = 0; index < puffCount; index += 1) {

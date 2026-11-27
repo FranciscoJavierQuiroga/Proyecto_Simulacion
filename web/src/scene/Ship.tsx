@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import * as THREE from 'three'
 import { simClock } from '../lib/clock'
 import { indexAt, toWorld } from '../lib/sim'
+import { amplitudeScale, waveHeight } from '../lib/waves'
 import { useStore } from '../store/useStore'
 import { Wake } from './Wake'
 
@@ -26,6 +27,7 @@ export function Ship() {
   const ciws = useRef<THREE.Group>(null)
   const barrels = useRef<THREE.Group>(null)
   const tilt = useRef(0)
+  const motion = useRef({ heave: 0, pitch: 0, roll: 0 })
 
   useFrame((state, delta) => {
     if (dish.current) dish.current.rotation.y += delta * 1.35
@@ -80,8 +82,28 @@ export function Ship() {
         : 0
       const desiredTilt = Math.min(0.12, damageCount * 0.055)
       tilt.current += (desiredTilt - tilt.current) * Math.min(1, delta * 1.2)
-      root.current.rotation.z = tilt.current
-      root.current.rotation.x = -tilt.current * 0.35
+
+      // Flotación: el casco sigue la altura y la pendiente reales del oleaje.
+      const seaState = store.prepared?.meta.environment.sea_state ?? 0
+      const amp = amplitudeScale(seaState)
+      const waveTime = state.clock.elapsedTime
+      const hBow = waveHeight(0, 6.5, waveTime, amp)
+      const hStern = waveHeight(0, -6.5, waveTime, amp)
+      const hPort = waveHeight(-2, 0, waveTime, amp)
+      const hStarboard = waveHeight(2, 0, waveTime, amp)
+      const hCenter = waveHeight(0, 0, waveTime, amp)
+
+      const targetHeave = hCenter * 0.85
+      const targetPitch = ((hStern - hBow) / 13) * 1.6
+      const targetRoll = ((hStarboard - hPort) / 4) * 2
+      const smoothing = Math.min(1, delta * 2.2)
+      motion.current.heave += (targetHeave - motion.current.heave) * smoothing
+      motion.current.pitch += (targetPitch - motion.current.pitch) * smoothing
+      motion.current.roll += (targetRoll - motion.current.roll) * smoothing
+
+      root.current.position.y = motion.current.heave
+      root.current.rotation.z = tilt.current + motion.current.roll
+      root.current.rotation.x = -tilt.current * 0.35 + motion.current.pitch
     }
   })
 

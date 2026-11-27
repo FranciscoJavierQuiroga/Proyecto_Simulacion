@@ -32,7 +32,7 @@ export function SceneCanvas({ sim }: { sim: PreparedSim }) {
       }}
     >
       <color attach="background" args={['#03070f']} />
-      <fog attach="fog" args={['#03070f', 620, 2600]} />
+      <fog attach="fog" args={['#0a2431', 900, 3600]} />
       <Suspense fallback={null}>
         <SkyDome />
         <Lighting />
