@@ -1,0 +1,20 @@
+digraph FC {
+  rankdir=LR;
+  graph [fontname="Helvetica"];
+  node [shape=box, style="rounded,filled", fillcolor="#f6ece2", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+  a [label="Amenaza letal\nno enganchada"];
+  b [label="TTI = (d - R_buque)/v_radial"];
+  c [shape=diamond, label="TTI_min <= TTI <= TTI_max ?", style="filled", fillcolor="#fff6d6"];
+  d [shape=diamond, label="interceptor\nlibre (salvo)?", style="filled", fillcolor="#fff6d6"];
+  e [label="Asignar salvo\nlanzamiento en t + latencia"];
+  f [label="No enganchar\n(reintentar despues)"];
+  g [label="Estado: Enganchada"];
+
+  a -> b -> c;
+  c -> d [label="si"];
+  c -> f [label="no"];
+  d -> e [label="si"];
+  d -> f [label="no"];
+  e -> g;
+}

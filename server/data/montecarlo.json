@@ -1,0 +1,123 @@
+{
+  "confidence": 0.95,
+  "runs": 100,
+  "levels": [
+    {
+      "n_attackers": 5,
+      "runs": 100,
+      "survivals": 100,
+      "survival_rate": 1.0,
+      "ci_low": 0.9630065017930143,
+      "ci_high": 1.0,
+      "mean_neutralized": 4.19,
+      "mean_impacts": 0.0,
+      "mean_neutralization_rate": 1.0,
+      "deterministic": {
+        "n_attackers": 5,
+        "lethal": 4,
+        "innocuous": 1,
+        "neutralized": 4,
+        "impacts": 0,
+        "passed": 1,
+        "ship_survived": true,
+        "survival": 1.0,
+        "neutralization_rate": 1.0,
+        "interceptors_fired": 4,
+        "interceptors_remaining": 12,
+        "duration": 300.0
+      }
+    },
+    {
+      "n_attackers": 10,
+      "runs": 100,
+      "survivals": 100,
+      "survival_rate": 1.0,
+      "ci_low": 0.9630065017930143,
+      "ci_high": 1.0,
+      "mean_neutralized": 8.14,
+      "mean_impacts": 0.0,
+      "mean_neutralization_rate": 1.0,
+      "deterministic": {
+        "n_attackers": 10,
+        "lethal": 8,
+        "innocuous": 2,
+        "neutralized": 8,
+        "impacts": 0,
+        "passed": 2,
+        "ship_survived": true,
+        "survival": 1.0,
+        "neutralization_rate": 1.0,
+        "interceptors_fired": 8,
+        "interceptors_remaining": 8,
+        "duration": 300.0
+      }
+    },
+    {
+      "n_attackers": 20,
+      "runs": 100,
+      "survivals": 21,
+      "survival_rate": 0.21,
+      "ci_low": 0.141656540619153,
+      "ci_high": 0.2997996883408986,
+      "mean_neutralized": 13.25,
+      "mean_impacts": 2.7,
+      "mean_neutralization_rate": 0.8315666494668039,
+      "deterministic": {
+        "n_attackers": 20,
+        "lethal": 15,
+        "innocuous": 5,
+        "neutralized": 15,
+        "impacts": 0,
+        "passed": 5,
+        "ship_survived": true,
+        "survival": 1.0,
+        "neutralization_rate": 1.0,
+        "interceptors_fired": 15,
+        "interceptors_remaining": 1,
+        "duration": 300.0
+      }
+    }
+  ],
+  "sensitivity": [
+    {
+      "parameter": "interceptor.count",
+      "value": 8.0,
+      "survival_rate": 0.0,
+      "ci_low": 6.938893903907228e-18,
+      "ci_high": 0.0876216011972866,
+      "mean_impacts": 9.2
+    },
+    {
+      "parameter": "interceptor.count",
+      "value": 12.0,
+      "survival_rate": 0.025,
+      "ci_low": 0.004426831502681396,
+      "ci_high": 0.12881368963474088,
+      "mean_impacts": 6.1
+    },
+    {
+      "parameter": "interceptor.count",
+      "value": 16.0,
+      "survival_rate": 0.175,
+      "ci_low": 0.0874541374603592,
+      "ci_high": 0.3194999033178771,
+      "mean_impacts": 2.725
+    },
+    {
+      "parameter": "interceptor.count",
+      "value": 20.0,
+      "survival_rate": 0.65,
+      "ci_low": 0.495058808372577,
+      "ci_high": 0.778654711268237,
+      "mean_impacts": 0.65
+    },
+    {
+      "parameter": "interceptor.count",
+      "value": 24.0,
+      "survival_rate": 0.975,
+      "ci_low": 0.8711863103652591,
+      "ci_high": 0.9955731684973186,
+      "mean_impacts": 0.05
+    }
+  ]
+}

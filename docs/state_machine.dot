@@ -1,0 +1,23 @@
+digraph G {
+  rankdir=LR;
+  graph [fontname="Helvetica"];
+  node [shape=box, style="rounded,filled", fillcolor="#eaf0f6", fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+  start [shape=point, width=0.12, fillcolor=black];
+
+  start -> "No detectada";
+  "No detectada" -> "Rastreada" [label="en cobertura + Pd\n+ capacidad"];
+  "No detectada" -> "Impacto" [label="no detectada"];
+  "Rastreada" -> "Evaluada (letal)" [label="CPA <= R_letal"];
+  "Rastreada" -> "Evaluada (inocua)" [label="CPA > R_letal"];
+  "Rastreada" -> "Impacto" [label="sin tiempo de evaluar"];
+  "Evaluada (letal)" -> "Enganchada" [label="TTI en ventana\n+ interceptor"];
+  "Evaluada (letal)" -> "Impacto" [label="llega al buque"];
+  "Evaluada (letal)" -> "Pasada" [label="prediccion fallida"];
+  "Evaluada (inocua)" -> "Pasada" [label="se aleja"];
+  "Enganchada" -> "Neutralizada" [label="espoleta + P_kill"];
+  "Enganchada" -> "Evaluada (letal)" [label="fallo: re-enganche"];
+  "Enganchada" -> "Impacto" [label="llega al buque"];
+
+  {rank=same; "Neutralizada"; "Impacto"; "Pasada";}
+}

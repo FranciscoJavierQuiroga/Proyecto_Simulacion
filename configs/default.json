@@ -1,0 +1,59 @@
+{
+  "dt": 0.05,
+  "t_end": 300.0,
+  "seed": 20261126,
+  "mode": "stochastic",
+  "frame_interval": 0.1,
+  "montecarlo_runs": 100,
+  "confidence": 0.95,
+  "environment": {
+    "gravity": 9.80665,
+    "air_density": 1.225,
+    "earth_radius": 6371000.0,
+    "radar_height": 25.0,
+    "wind_speed": 0.0,
+    "wind_direction_deg": 0.0,
+    "sea_state": 0.0,
+    "wave_height": 0.0
+  },
+  "radar": {
+    "max_range": 40000.0,
+    "sweep_period": 1.0,
+    "capacity": 20,
+    "detection_probability": 0.95,
+    "clutter_rate": 0.05
+  },
+  "fire_control": {
+    "latency": 2.0,
+    "tti_min": 3.0,
+    "tti_max": 45.0,
+    "salvo": 1,
+    "evaluation_time": 1.5
+  },
+  "interceptor": {
+    "count": 16,
+    "speed": 900.0,
+    "max_accel": 500.0,
+    "kill_radius": 35.0,
+    "kill_probability": 0.85,
+    "max_flight_time": 35.0
+  },
+  "threats": {
+    "n_attackers": 5,
+    "arrival_interval": 6.0,
+    "ballistic_fraction": 0.5,
+    "ballistic_speed": 620.0,
+    "skimmer_speed": 300.0,
+    "skimmer_altitude": 15.0,
+    "launch_range": 22000.0,
+    "launch_range_jitter": 1200.0,
+    "azimuth_deg": 90.0,
+    "azimuth_spread_deg": 22.0,
+    "mass": 1000.0,
+    "drag_coefficient": 0.15,
+    "cross_section": 0.25,
+    "lethal_radius": 450.0,
+    "ship_hit_radius": 90.0,
+    "aim_offset_std": 300.0
+  }
+}
