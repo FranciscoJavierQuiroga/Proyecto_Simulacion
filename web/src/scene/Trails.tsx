@@ -6,6 +6,9 @@ import { SEA_LEVEL, trailReveal, type PreparedSim, type PreparedTrail } from '..
 import { stateColor } from '../lib/theme'
 import { smokeTexture } from './textures'
 
+const THREAT_WINDOW = 90
+const INTERCEPTOR_WINDOW = 70
+
 function buildPositions(trail: PreparedTrail): Float32Array {
   const array = new Float32Array(trail.points.length * 3)
   trail.points.forEach((point, index) => {
@@ -112,8 +115,11 @@ function ThreatTrail({
 
   useFrame(() => {
     const count = trailReveal(trail, clock.current)
-    geometry.setDrawRange(0, count < 2 ? 0 : count)
+    const start = Math.max(0, count - THREAT_WINDOW)
+    const visible = count < 2 ? 0 : count - start
+    geometry.setDrawRange(start, visible)
     const puffCount = Math.ceil(count / 2)
+    const puffStart = Math.max(0, puffCount - Math.floor(THREAT_WINDOW / 2))
     const smokePositions = smokeGeometry.getAttribute('position') as THREE.BufferAttribute
     const smokeArray = smokePositions.array as Float32Array
     for (let index = 0; index < puffCount; index += 1) {
@@ -125,8 +131,17 @@ function ThreatTrail({
       smokeArray[index * 3 + 2] = point[2] + wind[1] * age
     }
     smokePositions.needsUpdate = true
-    smokeGeometry.setDrawRange(0, puffCount)
-    if (kind === 'skimmer') foamGeometry.setDrawRange(0, count < 2 ? 0 : count)
+    smokeGeometry.setDrawRange(puffStart, Math.max(0, puffCount - puffStart))
+    if (kind === 'skimmer') foamGeometry.setDrawRange(start, visible)
+    const lastTime = trail.times[Math.max(0, count - 1)] ?? 0
+    const age = Math.max(0, clock.current - lastTime)
+    const fade = Math.max(0, 1 - Math.max(0, age - 4) / 4)
+    material.opacity = 0.72 * fade
+    smokeMaterial.opacity = 0.24 * fade
+    foamMaterial.opacity = 0.5 * fade
+    line.visible = fade > 0.02
+    puffs.visible = fade > 0.02
+    foam.visible = fade > 0.02
     const state = trail.states?.[Math.max(0, count - 1)]
     if (state) material.color.set(stateColor(state))
   })
@@ -169,7 +184,14 @@ function InterceptorTrail({
 
   useFrame(() => {
     const count = trailReveal(trail, clock.current)
-    geometry.setDrawRange(0, count < 2 ? 0 : count)
+    const start = Math.max(0, count - INTERCEPTOR_WINDOW)
+    const visible = count < 2 ? 0 : count - start
+    geometry.setDrawRange(start, visible)
+    const lastTime = trail.times[Math.max(0, count - 1)] ?? 0
+    const age = Math.max(0, clock.current - lastTime)
+    const fade = Math.max(0, 1 - Math.max(0, age - 3) / 3)
+    material.opacity = 0.6 * fade
+    line.visible = fade > 0.02
   })
 
   return <primitive object={line} />

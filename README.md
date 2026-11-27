@@ -95,13 +95,23 @@ python -m pytest -q
 ## 5. Controles de la aplicación
 
 - **Pestañas:** Escenario, Monte Carlo, Validación, Ayuda.
-- **Reproducción:** play/pausa, reiniciar, línea de tiempo y velocidad 1x/2x/5x.
-- **Cámara:** orbital con el mouse; presets *Cine*, *Cenital* y *Persec.*
+- **Reproducción:** play/pausa, reiniciar, línea de tiempo con marcas de eventos y velocidad 1x/2x/5x.
+- **Cámara:** orbital con el mouse; presets *Cine*, *Cenital*, *Persec.* y *Seguir* (sigue la
+  amenaza seleccionada). La cámara de impacto se puede desactivar desde la barra inferior.
+- **Selección:** haz clic en un misil de la escena 3D o en un punto del radar 2D. El panel
+  **Inspector** muestra velocidad, altitud, distancia, TTI, interceptor asignado e inventario.
 - **Calidad gráfica:** Alta/Media/Baja (para GPUs integradas).
-- **Teclado:** `Espacio` pausa/reanuda, `R` reinicia.
+- **Teclado:** `Espacio` pausa/reanuda, `R` reinicia, `F` sigue la amenaza seleccionada,
+  `C` vuelve a la cámara cinematográfica y `Esc` quita la selección.
 - **Panel de control:** `N_a`, semilla, `TTI max`, `R_kill`, interceptores, salva, viento y oleaje,
-  además del modo determinístico/estocástico.
-- **Radar 2D** y **registro de eventos** complementan la escena 3D.
+  además del modo determinístico/estocástico. Las secciones son plegables.
+- **Radar 2D**, **registro de eventos** e **inspector** complementan la escena 3D sin etiquetas
+  flotantes sobre la simulación.
+
+La escena 3D no dibuja etiquetas sobre los misiles: la identificación se hace por color de estado
+en las estelas, el radar 2D, el HUD, el inspector y la línea de tiempo. Los impactos producen una
+bola de fuego, columna de agua, chispas, escombros, sacudida de cámara y daño persistente en el
+buque (fuego, humo y escora).
 
 ---
 

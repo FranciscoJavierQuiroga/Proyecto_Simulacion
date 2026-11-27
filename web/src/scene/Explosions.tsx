@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { MutableRefObject } from 'react'
 import type { ExplosionSpec } from '../lib/sim'
-import { glowTexture, seeded } from './textures'
+import { glowTexture, seeded, smokeTexture } from './textures'
 
 const SPARKS = 30
 const DEBRIS = 8
@@ -23,11 +23,15 @@ export function Explosion({
   quality: string
 }) {
   const group = useRef<THREE.Group>(null)
-  const fireball = useRef<THREE.Mesh>(null)
-  const core = useRef<THREE.Mesh>(null)
-  const smoke = useRef<THREE.Mesh>(null)
+  const flash = useRef<THREE.Sprite>(null)
+  const fireOuter = useRef<THREE.Sprite>(null)
+  const fireInner = useRef<THREE.Sprite>(null)
+  const core = useRef<THREE.Sprite>(null)
+  const smokeA = useRef<THREE.Sprite>(null)
+  const smokeB = useRef<THREE.Sprite>(null)
   const ring = useRef<THREE.Mesh>(null)
-  const water = useRef<THREE.Mesh>(null)
+  const waterColumn = useRef<THREE.Sprite>(null)
+  const waterSpray = useRef<THREE.Sprite>(null)
   const waterRing = useRef<THREE.Mesh>(null)
   const light = useRef<THREE.PointLight>(null)
   const sparks = useRef<THREE.Points>(null)
@@ -40,7 +44,7 @@ export function Explosion({
     for (let index = 0; index < SPARKS; index += 1) {
       const theta = rand() * Math.PI * 2
       const phi = Math.acos(2 * rand() - 1)
-      const speed = (7 + rand() * 18) * (spec.kind === 'hit' ? 1.5 : 1)
+      const speed = (8 + rand() * 20) * (spec.kind === 'hit' ? 1.4 : 1)
       sparkVel[index * 3] = Math.sin(phi) * Math.cos(theta) * speed
       sparkVel[index * 3 + 1] = Math.cos(phi) * speed
       sparkVel[index * 3 + 2] = Math.sin(phi) * Math.sin(theta) * speed
@@ -49,56 +53,100 @@ export function Explosion({
     const debrisSpin = new Float32Array(DEBRIS * 3)
     for (let index = 0; index < DEBRIS; index += 1) {
       const theta = rand() * Math.PI * 2
-      const speed = 5 + rand() * 14
+      const speed = 6 + rand() * 16
       debrisVel[index * 3] = Math.cos(theta) * speed
-      debrisVel[index * 3 + 1] = 3 + rand() * 16
+      debrisVel[index * 3 + 1] = 4 + rand() * 18
       debrisVel[index * 3 + 2] = Math.sin(theta) * speed
       debrisSpin[index * 3] = rand() * 8
       debrisSpin[index * 3 + 1] = rand() * 8
       debrisSpin[index * 3 + 2] = rand() * 8
     }
-    const sparkPositions = new Float32Array(SPARKS * 3)
-    return { rand, sparkVel, debrisVel, debrisSpin, sparkPositions }
+    return {
+      rand,
+      sparkVel,
+      debrisVel,
+      debrisSpin,
+      sparkPositions: new Float32Array(SPARKS * 3),
+      offsetA: [rand() * 2 - 1, rand() * 2 - 1],
+      offsetB: [rand() * 2 - 1, rand() * 2 - 1],
+    }
   }, [spec])
 
   useFrame((state) => {
     if (!group.current) return
     const age = clock.current - spec.t
-    const alive = age >= 0 && age <= 4.6
+    const alive = age >= 0 && age <= 4.8
     group.current.visible = alive
     if (!alive) return
 
-    const burst = spec.scale
-    const fireScale = burst * (0.32 + 1.05 * easeOut(Math.min(1, age / 0.45)))
-    if (fireball.current) {
-      fireball.current.visible = age < 1.05
-      fireball.current.scale.setScalar(fireScale)
-      const material = fireball.current.material as THREE.MeshBasicMaterial
-      material.opacity = Math.max(0, 0.95 * (1 - age / 1.05))
+    const burst = spec.scale * (spec.failed ? 0.55 : 1)
+    const grow = easeOut(Math.min(1, age / 0.4))
+
+    if (flash.current) {
+      flash.current.visible = age < 0.16
+      flash.current.scale.setScalar(burst * (2.4 + 5 * (age / 0.16)))
+      const material = flash.current.material as THREE.SpriteMaterial
+      material.opacity = Math.max(0, 0.9 * (1 - age / 0.16))
     }
+
+    if (fireOuter.current) {
+      fireOuter.current.visible = age < 1.2
+      const size = burst * (1.1 + 1.7 * grow) + age * 0.9
+      fireOuter.current.scale.set(size, size, 1)
+      fireOuter.current.position.set(
+        data.offsetA[0] * age * 1.5,
+        age * 1.1,
+        data.offsetA[1] * age * 1.5,
+      )
+      const material = fireOuter.current.material as THREE.SpriteMaterial
+      material.opacity = Math.max(0, 0.95 * Math.pow(1 - age / 1.2, 1.4))
+    }
+
+    if (fireInner.current) {
+      fireInner.current.visible = age < 0.85
+      const size = burst * (0.85 + 1.5 * grow)
+      fireInner.current.scale.set(size, size, 1)
+      const material = fireInner.current.material as THREE.SpriteMaterial
+      material.opacity = Math.max(0, 0.95 * (1 - age / 0.85))
+    }
+
     if (core.current) {
-      core.current.visible = age < 0.55
-      core.current.scale.setScalar(burst * (0.18 + 0.5 * easeOut(Math.min(1, age / 0.2))))
-      const material = core.current.material as THREE.MeshBasicMaterial
-      material.opacity = Math.max(0, 1 - age / 0.55)
+      core.current.visible = age < 0.35
+      core.current.scale.setScalar(burst * (0.35 + 0.55 * grow))
+      const material = core.current.material as THREE.SpriteMaterial
+      material.opacity = Math.max(0, 1 - age / 0.35)
     }
-    if (smoke.current) {
-      const grow = Math.min(1, age / 2.4)
-      smoke.current.scale.setScalar(burst * (0.45 + 1.9 * easeOut(grow)))
-      smoke.current.position.set(0, age * 0.75, 0)
-      const material = smoke.current.material as THREE.MeshBasicMaterial
-      material.opacity = Math.max(0, 0.42 * (1 - age / 4.2))
+
+    const smokeOpacity = Math.max(0, 0.42 * (1 - age / 4.6))
+    for (const [sprite, offset, drift] of [
+      [smokeA, data.offsetA, 1] as const,
+      [smokeB, data.offsetB, 0.7] as const,
+    ]) {
+      if (!sprite.current) continue
+      sprite.current.visible = true
+      const growSmoke = easeOut(Math.min(1, age / 2.6))
+      const size = burst * (0.9 + 2.6 * growSmoke)
+      sprite.current.scale.set(size, size * 0.85, 1)
+      sprite.current.position.set(
+        offset[0] * burst * 0.35 + age * 0.5 * drift,
+        age * 1.25 + burst * 0.2,
+        offset[1] * burst * 0.35 + age * 0.3 * drift,
+      )
+      const material = sprite.current.material as THREE.SpriteMaterial
+      material.opacity = smokeOpacity * drift
     }
+
     if (ring.current) {
-      ring.current.visible = age < 1.0
-      ring.current.scale.setScalar(burst * (0.55 + 3.6 * easeOut(Math.min(1, age / 0.7))))
+      ring.current.visible = age < 0.55
+      ring.current.scale.setScalar(burst * (0.7 + 1.6 * easeOut(Math.min(1, age / 0.5))))
       ring.current.quaternion.copy(state.camera.quaternion)
       const material = ring.current.material as THREE.MeshBasicMaterial
-      material.opacity = Math.max(0, 0.65 * (1 - age / 0.9))
+      material.opacity = Math.max(0, 0.14 * (1 - age / 0.55))
     }
+
     if (light.current) {
       light.current.intensity =
-        (spec.kind === 'hit' ? 900 : 420) * Math.exp(-age * 5.2)
+        (spec.kind === 'hit' ? 380 : 220) * Math.exp(-age * 6)
     }
 
     const points = sparks.current
@@ -115,8 +163,8 @@ export function Explosion({
       }
       attribute.needsUpdate = true
       const material = points.material as THREE.PointsMaterial
-      material.opacity = Math.max(0, 1 - age / 1.6)
-      points.visible = age < 1.7
+      material.opacity = Math.max(0, 1 - age / 1.5)
+      points.visible = age < 1.6
     }
 
     const debrisMesh = debris.current
@@ -136,7 +184,7 @@ export function Explosion({
           data.debrisSpin[index * 3 + 2] * age,
         )
         const shrink = Math.max(0.15, 1 - age / 3)
-        dummy.scale.setScalar(0.5 * shrink)
+        dummy.scale.setScalar(0.55 * shrink)
         dummy.updateMatrix()
         debrisMesh.setMatrixAt(index, dummy.matrix)
       }
@@ -146,62 +194,105 @@ export function Explosion({
       debrisMesh.visible = age < 3
     }
 
-    if (spec.water && water.current) {
-      const rise = Math.sin(Math.PI * Math.min(1, age / 1.9))
-      water.current.visible = age < 1.95
-      water.current.scale.set(1, Math.max(0.01, rise), 1)
-      water.current.position.y = (rise * burst * 3.4) / 2
-      const material = water.current.material as THREE.MeshBasicMaterial
-      material.opacity = Math.max(0, 0.7 * (1 - age / 1.9))
-    }
-    if (spec.water && waterRing.current) {
-      waterRing.current.visible = age < 2.4
-      waterRing.current.scale.setScalar(1 + age * 3.2)
-      const material = waterRing.current.material as THREE.MeshBasicMaterial
-      material.opacity = Math.max(0, 0.5 * (1 - age / 2.4))
+    if (spec.water) {
+      const rise = Math.sin(Math.PI * Math.min(1, age / 1.7))
+      if (waterColumn.current) {
+        waterColumn.current.visible = age < 1.9
+        const height = burst * (1.2 + 2.4 * rise)
+        waterColumn.current.scale.set(burst * 0.7, height, 1)
+        waterColumn.current.position.y = height * 0.35
+        const material = waterColumn.current.material as THREE.SpriteMaterial
+        material.opacity = Math.max(0, 0.42 * (1 - age / 1.9))
+      }
+      if (waterSpray.current) {
+        waterSpray.current.visible = age < 2.2
+        const size = burst * (1.2 + 1.6 * rise)
+        waterSpray.current.scale.set(size, size * 0.6, 1)
+        waterSpray.current.position.y = burst * 1.1
+        const material = waterSpray.current.material as THREE.SpriteMaterial
+        material.opacity = Math.max(0, 0.35 * (1 - age / 2.2))
+      }
+      if (waterRing.current) {
+        waterRing.current.visible = age < 2.6
+        waterRing.current.scale.setScalar(1 + age * 3.4)
+        const material = waterRing.current.material as THREE.MeshBasicMaterial
+        material.opacity = Math.max(0, 0.4 * (1 - age / 2.6))
+      }
     }
   })
 
   const low = quality === 'low'
   return (
     <group ref={group} position={spec.pos} visible={false}>
-      <mesh ref={fireball}>
-        <sphereGeometry args={[1, 18, 16]} />
-        <meshBasicMaterial
-          color={spec.kind === 'hit' ? '#ff8a3d' : '#ffd08a'}
+      <sprite ref={flash}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#fff4e0"
           transparent
-          opacity={0.95}
+          opacity={0}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
         />
-      </mesh>
-      <mesh ref={core}>
-        <sphereGeometry args={[1, 14, 12]} />
-        <meshBasicMaterial
-          color="#fff7ed"
+      </sprite>
+      <sprite ref={fireOuter}>
+        <spriteMaterial
+          map={glowTexture()}
+          color={spec.kind === 'hit' ? '#ff6a1f' : '#ff8a35'}
           transparent
+          opacity={0}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
         />
-      </mesh>
-      <mesh ref={smoke}>
-        <sphereGeometry args={[1, 14, 12]} />
-        <meshBasicMaterial
-          color={spec.kind === 'hit' ? '#2a1c18' : '#2b3038'}
+      </sprite>
+      <sprite ref={fireInner}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#ffc46b"
           transparent
-          opacity={0.4}
+          opacity={0}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </sprite>
+      <sprite ref={core}>
+        <spriteMaterial
+          map={glowTexture()}
+          color="#fffbe8"
+          transparent
+          opacity={0}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </sprite>
+      <sprite ref={smokeA}>
+        <spriteMaterial
+          map={smokeTexture()}
+          color={spec.water ? '#5d6b70' : '#241d1a'}
+          transparent
+          opacity={0}
           depthWrite={false}
         />
-      </mesh>
+      </sprite>
+      <sprite ref={smokeB}>
+        <spriteMaterial
+          map={smokeTexture()}
+          color={spec.water ? '#718086' : '#2f2723'}
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
+      </sprite>
       {!low && (
         <mesh ref={ring}>
-          <ringGeometry args={[0.72, 1, 48]} />
+          <ringGeometry args={[0.965, 1, 64]} />
           <meshBasicMaterial
-            color="#ffd6a5"
+            color="#ffc98a"
             transparent
-            opacity={0.6}
+            opacity={0}
             side={THREE.DoubleSide}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
@@ -220,7 +311,7 @@ export function Explosion({
           <pointsMaterial
             map={glowTexture()}
             color="#ffcf8a"
-            size={1.25}
+            size={1.1}
             sizeAttenuation
             transparent
             opacity={1}
@@ -243,25 +334,37 @@ export function Explosion({
         </instancedMesh>
       )}
       {spec.water && (
-        <group position={[0, -spec.pos[1] + 0.3, 0]}>
-          <mesh ref={water} position={[0, 0, 0]}>
-            <cylinderGeometry args={[spec.scale * 0.28, spec.scale * 0.42, spec.scale * 3.4, 18, 1, true]} />
-            <meshBasicMaterial
-              color="#d7f4ff"
+        <group position={[0, -spec.pos[1] + 0.25, 0]}>
+          <sprite ref={waterColumn}>
+            <spriteMaterial
+              map={smokeTexture()}
+              color="#d9f2ff"
               transparent
-              opacity={0.6}
-              side={THREE.DoubleSide}
+              opacity={0}
+              blending={THREE.AdditiveBlending}
               depthWrite={false}
               toneMapped={false}
             />
-          </mesh>
+          </sprite>
+          <sprite ref={waterSpray}>
+            <spriteMaterial
+              map={smokeTexture()}
+              color="#eaf8ff"
+              transparent
+              opacity={0}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </sprite>
           <mesh ref={waterRing} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
-            <ringGeometry args={[0.9, 1.25, 40]} />
+            <ringGeometry args={[0.9, 1.22, 40]} />
             <meshBasicMaterial
               color="#bae6fd"
               transparent
-              opacity={0.45}
+              opacity={0}
               side={THREE.DoubleSide}
+              blending={THREE.AdditiveBlending}
               depthWrite={false}
               toneMapped={false}
             />
@@ -272,7 +375,7 @@ export function Explosion({
         ref={light}
         color={spec.kind === 'hit' ? '#ff9a4d' : '#ffe0b0'}
         intensity={0}
-        distance={220}
+        distance={260}
         decay={2}
       />
     </group>

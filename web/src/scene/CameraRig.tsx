@@ -3,13 +3,14 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
+import { simClock } from '../lib/clock'
 import { threatAt, toWorld, toWorldVelocity } from '../lib/sim'
 import { useStore, type CameraPreset } from '../store/useStore'
 
 const PRESETS: Record<Exclude<CameraPreset, 'follow'>, { pos: [number, number, number]; target: [number, number, number] }> = {
-  cinematic: { pos: [0, 100, -190], target: [0, 0, 50] },
-  top: { pos: [0, 430, 2], target: [0, 0, 0] },
-  chase: { pos: [0, 46, -104], target: [0, 0, 34] },
+  cinematic: { pos: [40, 34, -76], target: [0, 5, 6] },
+  top: { pos: [0, 330, 2], target: [0, 0, 0] },
+  chase: { pos: [28, 20, -52], target: [0, 2, 16] },
 }
 
 interface Transition {
@@ -58,6 +59,7 @@ export function CameraRig() {
   })
   const desired = useRef(new THREE.Vector3())
   const target = useRef(new THREE.Vector3())
+  const look = useRef(new THREE.Vector3())
 
   useEffect(() => {
     const instance = controls.current
@@ -87,8 +89,8 @@ export function CameraRig() {
     direction.normalize()
     const camPos = explosion
       .clone()
-      .addScaledVector(direction, impact.kind === 'hit' ? 72 : 58)
-      .add(new THREE.Vector3(0, impact.kind === 'hit' ? 34 : 24, 0))
+      .addScaledVector(direction, impact.kind === 'hit' ? 46 : 38)
+      .add(new THREE.Vector3(0, impact.kind === 'hit' ? 18 : 14, 0))
     impactState.current = {
       active: true,
       start: -1,
@@ -107,6 +109,8 @@ export function CameraRig() {
     const store = useStore.getState()
 
     const activeImpact = impactState.current
+    if (activeImpact.active && !store.impactCam) activeImpact.active = false
+
     if (activeImpact.active) {
       if (activeImpact.start < 0) activeImpact.start = clock
       const elapsed = clock - activeImpact.start
@@ -114,8 +118,8 @@ export function CameraRig() {
         const blend = 1 - Math.exp(-7 * Math.min(delta, 0.05))
         camera.position.lerp(activeImpact.camPos, blend)
         instance.target.lerp(activeImpact.pos, blend)
-        const decay = Math.max(0, 1 - elapsed / 1.5)
-        const amplitude = activeImpact.magnitude * 1.7 * decay * decay
+        const decay = Math.max(0, 1 - elapsed / 1.55)
+        const amplitude = activeImpact.magnitude * 3.1 * decay * decay
         camera.position.x += (Math.random() - 0.5) * amplitude
         camera.position.y += (Math.random() - 0.5) * amplitude
         camera.position.z += (Math.random() - 0.5) * amplitude
@@ -137,21 +141,29 @@ export function CameraRig() {
     }
 
     if (store.cameraPreset === 'follow' && store.selectedThreatId !== null && store.prepared) {
-      const threat = threatAt(store.prepared, store.time, store.selectedThreatId)
+      const threat = threatAt(store.prepared, simClock.current, store.selectedThreatId)
       if (threat) {
         const position = toWorld(threat.pos)
         const velocity = toWorldVelocity(threat.vel)
         target.current.set(position[0], position[1], position[2])
+        const speed = Math.hypot(velocity[0], velocity[1], velocity[2])
         desired.current.copy(target.current)
-        if (velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2] > 1e-6) {
-          desired.current.x -= velocity[0] * 0.06
-          desired.current.y -= velocity[1] * 0.06
-          desired.current.z -= velocity[2] * 0.06
+        look.current.copy(target.current)
+        if (speed > 1e-3) {
+          const ux = velocity[0] / speed
+          const uy = velocity[1] / speed
+          const uz = velocity[2] / speed
+          desired.current.x -= ux * 17
+          desired.current.y -= uy * 17
+          desired.current.z -= uz * 17
+          look.current.x += ux * 12
+          look.current.y += uy * 12
+          look.current.z += uz * 12
         }
-        desired.current.y += 18
-        const blend = 1 - Math.exp(-4 * Math.min(delta, 0.05))
+        desired.current.y = Math.max(3.5, desired.current.y + 7)
+        const blend = 1 - Math.exp(-3.2 * Math.min(delta, 0.05))
         camera.position.lerp(desired.current, blend)
-        instance.target.lerp(target.current, blend)
+        instance.target.lerp(look.current, blend)
         instance.enabled = false
         camera.lookAt(instance.target)
         return
@@ -176,7 +188,7 @@ export function CameraRig() {
 
     instance.enabled = true
     instance.autoRotate = store.cameraPreset === 'cinematic' && store.playing
-    instance.autoRotateSpeed = 0.32
+    instance.autoRotateSpeed = 0.3
   })
 
   return (
@@ -186,10 +198,10 @@ export function CameraRig() {
       enableDamping
       dampingFactor={0.08}
       enablePan={false}
-      minDistance={22}
+      minDistance={18}
       maxDistance={1300}
       maxPolarAngle={Math.PI * 0.49}
-      target={[0, 0, 40]}
+      target={[0, 5, 6]}
     />
   )
 }

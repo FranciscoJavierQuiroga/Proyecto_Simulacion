@@ -24,7 +24,7 @@ export function SceneCanvas({ sim }: { sim: PreparedSim }) {
   return (
     <Canvas
       dpr={dpr}
-      camera={{ fov: 50, position: [0, 62, -135], near: 0.5, far: 6000 }}
+      camera={{ fov: 50, position: [40, 34, -76], near: 0.5, far: 6000 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping

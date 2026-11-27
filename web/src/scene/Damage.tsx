@@ -18,6 +18,7 @@ function DamageSpot({
   const flames = useRef<THREE.Group>(null)
   const light = useRef<THREE.PointLight>(null)
   const smoke = useRef<THREE.Points>(null)
+  const smokeColumn = useRef<THREE.Sprite>(null)
 
   const data = useMemo(() => {
     const rand = seeded(spec.threatId * 131 + Math.round(spec.t * 311) + 7)
@@ -51,6 +52,13 @@ function DamageSpot({
       light.current.intensity = 14 * flicker
     }
 
+    if (smokeColumn.current) {
+      const sway = Math.sin(state.clock.elapsedTime * 0.32 + data.phase[1]) * 0.9
+      smokeColumn.current.position.set(sway, 4.5 + Math.sin(state.clock.elapsedTime * 0.5) * 0.5, sway * 0.4)
+      const material = smokeColumn.current.material as THREE.SpriteMaterial
+      material.opacity = 0.22 + Math.sin(state.clock.elapsedTime * 1.3 + data.phase[2]) * 0.04
+    }
+
     const points = smoke.current
     if (!points) return
     const attribute = points.geometry.getAttribute('position') as THREE.BufferAttribute
@@ -74,20 +82,20 @@ function DamageSpot({
   return (
     <group ref={group} position={spec.pos} visible={false}>
       <group ref={flames}>
-        <mesh position={[0, 0.5, 0]}>
-          <coneGeometry args={[0.42, 1.5, 10, 1, true]} />
+        <mesh position={[0, 2.0, 0]}>
+          <coneGeometry args={[1.1, 4.6, 10, 1, true]} />
           <meshBasicMaterial
             color="#fb923c"
             transparent
-            opacity={0.75}
+            opacity={0.72}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             side={THREE.DoubleSide}
             toneMapped={false}
           />
         </mesh>
-        <mesh position={[0, 0.38, 0]}>
-          <coneGeometry args={[0.22, 0.95, 10, 1, true]} />
+        <mesh position={[0, 1.3, 0]}>
+          <coneGeometry args={[0.6, 3.0, 10, 1, true]} />
           <meshBasicMaterial
             color="#fef3c7"
             transparent
@@ -98,11 +106,32 @@ function DamageSpot({
             toneMapped={false}
           />
         </mesh>
+        <mesh position={[0.8, 1.1, 0.2]} rotation={[0, 0, 0.32]}>
+          <coneGeometry args={[0.5, 2.2, 8, 1, true]} />
+          <meshBasicMaterial
+            color="#fdba74"
+            transparent
+            opacity={0.6}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+            toneMapped={false}
+          />
+        </mesh>
       </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0]}>
-        <circleGeometry args={[0.85, 20]} />
-        <meshBasicMaterial color="#0b0d10" transparent opacity={0.75} depthWrite={false} />
+        <circleGeometry args={[2.4, 24]} />
+        <meshBasicMaterial color="#08090b" transparent opacity={0.85} depthWrite={false} />
       </mesh>
+      <sprite ref={smokeColumn} position={[0, 4.5, 0]} scale={[7, 11, 1]}>
+        <spriteMaterial
+          map={smokeTexture()}
+          color="#1b2228"
+          transparent
+          opacity={0.24}
+          depthWrite={false}
+        />
+      </sprite>
       <points ref={smoke}>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[data.positions.slice(), 3]} />
@@ -110,14 +139,14 @@ function DamageSpot({
         <pointsMaterial
           map={smokeTexture()}
           color="#1f2937"
-          size={1.8}
+          size={3.2}
           sizeAttenuation
           transparent
-          opacity={0.32}
+          opacity={0.3}
           depthWrite={false}
         />
       </points>
-      <pointLight ref={light} color="#fb923c" intensity={12} distance={45} decay={2} />
+      <pointLight ref={light} color="#fb923c" intensity={12} distance={58} decay={2} />
     </group>
   )
 }

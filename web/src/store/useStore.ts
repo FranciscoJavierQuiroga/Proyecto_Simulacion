@@ -180,6 +180,7 @@ export const useStore = create<AppStore>()((set, get) => ({
         impact: null,
       })
     } catch (error) {
+      console.error('Error al preparar la simulación', error)
       set({ error: errorMessage(error), loading: false })
     }
   },

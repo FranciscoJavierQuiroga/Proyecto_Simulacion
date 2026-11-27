@@ -33,7 +33,7 @@ export function SelectionRing({
     group.current.position.set(world[0], world[1], world[2])
     const pulse = 1 + Math.sin(state.clock.elapsedTime * 4.2) * 0.12
     if (ring.current) {
-      ring.current.scale.setScalar(3.4 * pulse)
+      ring.current.scale.setScalar(6.2 * pulse)
       ring.current.quaternion.copy(state.camera.quaternion)
     }
     if (beam.current) {

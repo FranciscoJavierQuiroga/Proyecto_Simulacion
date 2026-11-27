@@ -315,6 +315,23 @@ button {
   letter-spacing: 0.06em;
 }
 
+.panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.control-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 8px -13px -12px;
+  padding: 9px 13px 11px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
 .panel-body {
   padding: 10px 13px 12px;
 }
@@ -1337,6 +1354,16 @@ button {
   width: 100%;
 }
 
+.scenario-right .radar canvas {
+  width: min(230px, 100%);
+  margin: 8px auto 0;
+}
+
+.scenario-left,
+.scenario-right {
+  scrollbar-gutter: stable;
+}
+
 /* ---------- side tabs ---------- */
 .side-tabs {
   display: grid;
@@ -2184,3 +2211,75 @@ button.event-item:hover {
 }
 
 /* TODO: Marketing-only carousel, search/social controls and corporate footer have no existing project content or bindings; omitted to keep this a visual-only dashboard redesign. */
+
+/* ---------- pantallas bajas ---------- */
+@media (max-height: 820px) {
+  .scenario-overlay {
+    padding: 8px;
+    gap: 8px;
+  }
+  .scenario-left,
+  .scenario-right {
+    gap: 8px;
+  }
+  .panel-body {
+    padding: 8px 10px 10px;
+  }
+  .panel-head {
+    padding: 9px 11px 7px;
+  }
+  .scenario-right .radar canvas {
+    width: min(168px, 100%);
+    margin-top: 5px;
+  }
+  .radar-caption {
+    padding: 4px 8px;
+    font-size: 8.5px;
+  }
+  .metrics {
+    gap: 7px;
+  }
+  .metric {
+    padding: 7px 8px;
+  }
+  .metric-value {
+    font-size: 19px;
+  }
+  .metric-label {
+    font-size: 8.5px;
+  }
+  .chip {
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+  .hud-panel .state-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 10px;
+  }
+  .hud-panel .state-row {
+    grid-template-columns: 8px auto auto;
+    gap: 5px;
+    font-size: 11px;
+  }
+  .hud-panel .state-bar {
+    display: none;
+  }
+  .input,
+  .select {
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
+  .section-body {
+    padding: 8px;
+  }
+  .section {
+    margin-bottom: 6px;
+  }
+  .side-body {
+    max-height: 240px;
+  }
+  .scenario-dock .panel-body {
+    padding: 7px 10px;
+  }
+}

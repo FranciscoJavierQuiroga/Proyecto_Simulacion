@@ -58,7 +58,7 @@ void main() {
 }
 `
 
-const MOON = new THREE.Vector3(-1500, 980, -1750)
+const MOON = new THREE.Vector3(1100, 760, 1250)
 
 export function SkyDome() {
   return (

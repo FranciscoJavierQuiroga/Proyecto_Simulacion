@@ -32,6 +32,7 @@ export interface ExplosionSpec {
   scale: number
   water: boolean
   threatId: number
+  failed?: boolean
 }
 
 export interface DamageSpec {
@@ -208,7 +209,9 @@ export function prepareSim(response: SimResponse): PreparedSim {
       }
       trail.times.push(frame.t)
       trail.points.push(toWorld(interceptor.pos))
-      trail.velocities?.push(toWorldVelocity(interceptor.vel))
+      trail.velocities?.push(
+        interceptor.vel ? toWorldVelocity(interceptor.vel) : [0, 0, 0],
+      )
       interceptorTrails.set(interceptor.id, trail)
       if (!interceptor.active) finishedInterceptors.add(interceptor.id)
     }
@@ -224,37 +227,54 @@ export function prepareSim(response: SimResponse): PreparedSim {
   const killRadius = response.meta.config.interceptor.kill_radius
   const lethalRadius = response.meta.config.threats.lethal_radius
   const shipHitRadius = response.meta.config.threats.ship_hit_radius
-  const killScale = clamp(3 + killRadius * 0.06, 3, 6.5)
-  const hitScale = clamp(5 + lethalRadius * 0.009, 5, 10)
+  const killScale = clamp(4 + killRadius * 0.03, 5, 9)
+  const hitScale = clamp(6 + lethalRadius * 0.012, 8, 12)
 
   const explosions: ExplosionSpec[] = []
   const damage: DamageSpec[] = []
   for (const event of response.events) {
     if (event.type !== 'neutralized' && event.type !== 'impact' && event.type !== 'failed') continue
-    const pos = findThreatPosition(frames, event.t, event.threat)
-    if (!pos) continue
-    const world = toWorld(pos)
+    const failed = event.type === 'failed'
+    let simPos: [number, number, number] | null = null
+    let world: [number, number, number] | null = null
+    if (failed) {
+      // La detonación de proximidad ocurre en el interceptor, no en la amenaza.
+      for (const [interceptorId, trail] of interceptorTrails) {
+        if (interceptorTargets.get(interceptorId) !== event.threat) continue
+        const lastTime = trail.times[trail.times.length - 1]
+        if (lastTime !== undefined && Math.abs(lastTime - event.t) <= 0.35) {
+          world = trail.points[trail.points.length - 1] ?? null
+          break
+        }
+      }
+    } else {
+      simPos = findThreatPosition(frames, event.t, event.threat)
+      world = simPos ? toWorld(simPos) : null
+    }
+    if (!world) continue
     const horizontal = Math.hypot(world[0], world[2])
     const kind: ExplosionKind = event.type === 'impact' ? 'hit' : 'kill'
     const nearWater = world[1] < 3 && horizontal > 5
+    const baseScale = kind === 'hit' ? hitScale : killScale
     explosions.push({
       key: `${event.type}-${event.threat}-${event.t}`,
       t: event.t,
       pos: world,
       kind,
-      scale: kind === 'hit' ? hitScale : killScale,
-      water: nearWater || (kind === 'hit' && horizontal > 4),
+      scale: failed ? baseScale * 0.55 : baseScale,
+      water: !failed && (nearWater || (kind === 'hit' && horizontal > 4)),
       threatId: event.threat,
+      failed,
     })
-    if (kind === 'hit') {
-      const distance = Math.hypot(pos[0], pos[1])
+    if (kind === 'hit' && simPos) {
+      const distance = Math.hypot(simPos[0], simPos[1])
       const onHull = distance <= shipHitRadius * 2.5 || horizontal < 4
       if (onHull) {
         const angle = Math.atan2(world[2], world[0])
         damage.push({
           key: `damage-${event.threat}-${event.t}`,
           t: event.t,
-          pos: [Math.cos(angle) * 3.2, 2.6, Math.sin(angle) * 4.6],
+          pos: [Math.cos(angle) * 2.7, 3.5, Math.sin(angle) * 5.8],
           threatId: event.threat,
         })
       }

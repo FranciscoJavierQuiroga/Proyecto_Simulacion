@@ -9,6 +9,7 @@ import {
   toWorldVelocity,
   type ExplosionSpec,
 } from '../lib/sim'
+import { simClock } from '../lib/clock'
 import { lerp } from '../lib/format'
 import { stateColor } from '../lib/theme'
 import { useStore } from '../store/useStore'
@@ -120,12 +121,13 @@ export function SimulationScene({ sim }: { sim: PreparedSim }) {
       localTime.current = store.targetTime
       previousTime.current = store.targetTime
     }
-    if (store.playing) localTime.current += delta * store.speed
+    if (store.playing) localTime.current += Math.min(delta, 0.1) * store.speed
     const duration = store.duration
     if (localTime.current >= duration) {
       localTime.current = duration
       if (store.playing) store.setPlaying(false)
     }
+    simClock.current = localTime.current
 
     const frames = sim.frames
     if (frames.length === 0) return
@@ -136,13 +138,18 @@ export function SimulationScene({ sim }: { sim: PreparedSim }) {
     const span = b.t - a.t
     const fraction = span > 1e-6 ? Math.min(1, Math.max(0, (t - a.t) / span)) : 0
 
-    if (!seeked && t > previousTime.current && t - previousTime.current < 0.5) {
+    if (!seeked && t > previousTime.current) {
+      // Dispara la cámara de impacto con el último evento del intervalo: a 5x
+      // pueden cruzarse varios en un frame y no queremos encadenar sacudidas.
+      let latest: ExplosionSpec | null = null
       for (const spec of sim.explosions) {
-        if (spec.t > previousTime.current && spec.t <= t) {
-          triggerImpact(spec.pos, spec.kind === 'hit' ? 1 : 0.5, spec.kind)
+        if (spec.t > previousTime.current + 1e-6 && spec.t <= t) {
+          if (!latest || spec.t > latest.t) latest = spec
         }
       }
-    }
+      if (latest && !latest.failed) {
+        triggerImpact(latest.pos, latest.kind === 'hit' ? 1 : 0.55, latest.kind)
+      }    }
     previousTime.current = t
 
     for (const [id, group] of threatRefs.current) {
@@ -215,7 +222,7 @@ export function SimulationScene({ sim }: { sim: PreparedSim }) {
           ? hermite(pa, pb, va, vb, span, fraction)
           : [lerp(pa[0], pb[0], fraction), lerp(pa[1], pb[1], fraction), lerp(pa[2], pb[2], fraction)]
       group.position.set(world[0], world[1], world[2])
-      const source = ia ?? ib!
+      const source = ib ?? ia!
       group.scale.setScalar(interceptorScale())
       group.visible = source.active && source.launched
       direction.set(

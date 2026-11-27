@@ -122,11 +122,11 @@ void main() {
   float sector = smoothstep(0.55, 0.0, diff) * step(d, uRadarR);
   float leading = 1.0 - smoothstep(0.0, 0.035, diff);
   float sweepFade = (1.0 - smoothstep(uRadarR * 0.55, uRadarR, d)) * step(d, uRadarR);
-  color += vec3(0.03, 0.2, 0.24) * sector * sweepFade * 0.32;
-  color += vec3(0.15, 0.55, 0.62) * leading * sweepFade * 0.4;
+  color += vec3(0.03, 0.2, 0.24) * sector * sweepFade * 0.16;
+  color += vec3(0.15, 0.55, 0.62) * leading * sweepFade * 0.22;
 
-  color = mix(color, vec3(0.004, 0.016, 0.028), smoothstep(240.0, 1600.0, distanceToOrigin));
-  color = mix(color, vec3(0.012, 0.027, 0.043), smoothstep(1600.0, 4200.0, distanceToOrigin));
+  color = mix(color, vec3(0.004, 0.016, 0.028), smoothstep(240.0, 1500.0, distanceToOrigin));
+  color = mix(color, vec3(0.02, 0.075, 0.105), smoothstep(1500.0, 4200.0, distanceToOrigin));
 
   gl_FragColor = vec4(color, 1.0);
 }

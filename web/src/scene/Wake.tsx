@@ -41,8 +41,8 @@ void main() {
   foam += 0.5 * noise(vec2(vUv.x * 21.0, along * 52.0 - uTime * 1.1));
   float streaks = smoothstep(0.35, 0.8, foam);
 
-  float alpha = edge * fade * (0.035 + streaks * 0.09);
-  vec3 color = mix(vec3(0.16, 0.3, 0.35), vec3(0.4, 0.55, 0.6), streaks);
+  float alpha = edge * fade * (0.02 + streaks * 0.06);
+  vec3 color = mix(vec3(0.12, 0.24, 0.28), vec3(0.32, 0.44, 0.5), streaks);
   gl_FragColor = vec4(color, alpha);
 }
 `

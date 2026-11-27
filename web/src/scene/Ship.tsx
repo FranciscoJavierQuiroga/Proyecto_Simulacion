@@ -1,13 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
-import { threatAt, toWorld } from '../lib/sim'
+import { simClock } from '../lib/clock'
+import { indexAt, toWorld } from '../lib/sim'
 import { useStore } from '../store/useStore'
 import { Wake } from './Wake'
 
-const HULL = '#334155'
-const DECK = '#4b5f75'
-const SUPER = '#51667d'
+const HULL = '#40566b'
+const DECK = '#5a7189'
+const SUPER = '#647d94'
 
 function VlsCell({ position }: { position: [number, number, number] }) {
   return (
@@ -34,42 +35,50 @@ export function Ship() {
     }
 
     const store = useStore.getState()
+    const clock = simClock.current
     let target: THREE.Vector3 | null = null
-    if (store.prepared) {
+    if (store.prepared && store.prepared.frames.length > 0) {
+      const frame = store.prepared.frames[indexAt(store.prepared.frames, clock)]
       const id = store.selectedThreatId
       const threat =
         id !== null
-          ? threatAt(store.prepared, store.time, id)
-          : store.prepared.frames.length > 0
-            ? [...store.prepared.frames[Math.max(0, store.prepared.frames.length - 1)].threats.values()].find(
-                (item) => item.state === 'Enganchada' && item.active,
-              ) ?? null
-            : null
+          ? frame.threats.get(id) ?? null
+          : [...frame.threats.values()].find(
+              (item) => item.state === 'Enganchada' && item.active,
+            ) ?? null
       if (threat && threat.active) {
         const world = toWorld(threat.pos)
         target = new THREE.Vector3(world[0], world[1], world[2])
       }
     }
 
-    if (ciws.current) {
-      const desired = target
-        ? Math.atan2(target.x - ciws.current.position.x, target.z - ciws.current.position.z)
-        : Math.sin(state.clock.elapsedTime * 0.35) * 0.9
+    if (root.current && target) {
+      // El CIWS vive dentro del grupo del buque (escalado): lleva el objetivo
+      // a coordenadas locales antes de calcular el giro y la elevación.
+      const local = root.current.worldToLocal(target.clone())
+      if (ciws.current) {
+        const desired = Math.atan2(local.x, local.z)
+        let difference = desired - ciws.current.rotation.y
+        difference = Math.atan2(Math.sin(difference), Math.cos(difference))
+        ciws.current.rotation.y += difference * Math.min(1, delta * 4.5)
+      }
+      if (barrels.current) {
+        const flat = Math.hypot(local.x, local.z)
+        const pitch = Math.atan2(local.y - 2.1, Math.max(0.001, flat))
+        barrels.current.rotation.x += (-pitch - barrels.current.rotation.x) * Math.min(1, delta * 4)
+      }
+    } else if (ciws.current) {
+      const desired = Math.sin(state.clock.elapsedTime * 0.35) * 0.9
       let difference = desired - ciws.current.rotation.y
       difference = Math.atan2(Math.sin(difference), Math.cos(difference))
-      ciws.current.rotation.y += difference * Math.min(1, delta * 4.5)
-    }
-    if (barrels.current && target) {
-      const flat = Math.hypot(target.x, target.z)
-      const pitch = Math.atan2(target.y - 2.4, Math.max(0.001, flat))
-      barrels.current.rotation.x += (-pitch - barrels.current.rotation.x) * Math.min(1, delta * 4)
+      ciws.current.rotation.y += difference * Math.min(1, delta * 1.4)
     }
 
     if (root.current) {
       const damageCount = store.prepared
-        ? store.prepared.damage.filter((item) => item.t <= store.time).length
+        ? store.prepared.damage.filter((item) => item.t <= clock).length
         : 0
-      const desiredTilt = Math.min(0.1, damageCount * 0.038)
+      const desiredTilt = Math.min(0.12, damageCount * 0.055)
       tilt.current += (desiredTilt - tilt.current) * Math.min(1, delta * 1.2)
       root.current.rotation.z = tilt.current
       root.current.rotation.x = -tilt.current * 0.35
@@ -81,12 +90,12 @@ export function Ship() {
       {/* casco */}
       <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
         <boxGeometry args={[2.85, 1.2, 7.6]} />
-        <meshStandardMaterial color={HULL} metalness={0.68} roughness={0.36} />
+        <meshStandardMaterial color={HULL} metalness={0.45} roughness={0.52} />
       </mesh>
       {/* proa */}
       <mesh position={[0, 0.72, 5.05]} rotation={[Math.PI / 2, 0, 0]} castShadow>
         <coneGeometry args={[1.42, 2.7, 4]} />
-        <meshStandardMaterial color="#3f4f63" metalness={0.68} roughness={0.34} />
+        <meshStandardMaterial color="#3f4f63" metalness={0.45} roughness={0.5} />
       </mesh>
       {/* popa */}
       <mesh position={[0, 0.72, -4.1]}>
@@ -96,7 +105,7 @@ export function Ship() {
       {/* cubierta */}
       <mesh position={[0, 1.36, -0.1]}>
         <boxGeometry args={[2.55, 0.14, 7.1]} />
-        <meshStandardMaterial color={DECK} metalness={0.35} roughness={0.62} />
+        <meshStandardMaterial color={DECK} metalness={0.22} roughness={0.7} />
       </mesh>
       {/* línea de flotación */}
       <mesh position={[0, 0.18, 0]}>
@@ -107,12 +116,12 @@ export function Ship() {
       {/* superestructura */}
       <mesh position={[0, 2.12, -1.0]} castShadow>
         <boxGeometry args={[1.85, 1.55, 2.9]} />
-        <meshStandardMaterial color={SUPER} metalness={0.55} roughness={0.42} />
+        <meshStandardMaterial color={SUPER} metalness={0.38} roughness={0.55} />
       </mesh>
       {/* puente */}
       <mesh position={[0, 3.0, -0.35]} castShadow>
         <boxGeometry args={[1.55, 0.72, 1.5]} />
-        <meshStandardMaterial color="#5b7288" metalness={0.6} roughness={0.38} />
+        <meshStandardMaterial color="#6b8298" metalness={0.4} roughness={0.55} />
       </mesh>
       {/* ventanas del puente */}
       <mesh position={[0, 3.04, 0.43]}>
@@ -247,12 +256,12 @@ export function Ship() {
 
       {/* cúpula de defensa */}
       <mesh position={[0, 0.2, 0]}>
-        <sphereGeometry args={[9, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <sphereGeometry args={[9, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
         <meshBasicMaterial
           color="#22d3ee"
           wireframe
           transparent
-          opacity={0.03}
+          opacity={0.016}
           depthWrite={false}
           toneMapped={false}
         />

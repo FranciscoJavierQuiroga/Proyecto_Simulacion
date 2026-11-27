@@ -141,7 +141,38 @@ export function ControlPanel() {
     <section className="panel control-panel">
       <div className="panel-head">
         <span className="panel-title">Control de simulación</span>
-        <span className="panel-sub">A7</span>
+        <div className="panel-head-actions">
+          <button
+            type="button"
+            className="icon-btn tiny"
+            onClick={saveConfig}
+            title="Guardar configuración JSON"
+            aria-label="Guardar configuración JSON"
+          >
+            <DownloadIcon />
+          </button>
+          <button
+            type="button"
+            className="icon-btn tiny"
+            onClick={() => fileInput.current?.click()}
+            title="Cargar configuración JSON"
+            aria-label="Cargar configuración JSON"
+          >
+            <UploadIcon />
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) void loadConfig(file)
+              event.target.value = ''
+            }}
+          />
+          <span className="panel-sub">A7</span>
+        </div>
       </div>
       <div className="panel-body">
         <details className="section" open>
@@ -204,7 +235,7 @@ export function ControlPanel() {
           </div>
         </details>
 
-        <details className="section" open>
+        <details className="section">
           <summary>Defensa</summary>
           <div className="section-body">
             <div className="field-row">
@@ -327,7 +358,7 @@ export function ControlPanel() {
           </div>
         </details>
 
-        <div className="btn-row" style={{ marginTop: 6 }}>
+        <div className="btn-row control-actions">
           <button type="button" className="btn primary" onClick={apply} disabled={loading}>
             {loading ? 'Simulando…' : 'Aplicar y simular'}
           </button>
@@ -336,34 +367,15 @@ export function ControlPanel() {
           </button>
         </div>
 
-        <div className="btn-row" style={{ marginTop: 8 }}>
-          <button type="button" className="btn ghost small" onClick={saveConfig}>
-            <DownloadIcon /> Guardar JSON
-          </button>
-          <button
-            type="button"
-            className="btn ghost small"
-            onClick={() => fileInput.current?.click()}
-          >
-            <UploadIcon /> Cargar JSON
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              if (file) void loadConfig(file)
-              event.target.value = ''
-            }}
-          />
-        </div>
-
-        <p className="note" style={{ marginTop: 8 }}>
-          Todos los parámetros se aplican sin recompilar. <strong>Guardar JSON</strong> exporta la
-          configuración resuelta y <strong>Cargar JSON</strong> la reutiliza.
-        </p>
+        <details className="section" style={{ marginTop: 8, marginBottom: 0 }}>
+          <summary>Configuración JSON</summary>
+          <div className="section-body">
+            <p className="note" style={{ margin: 0 }}>
+              Usa los iconos de la cabecera del panel para guardar o cargar la configuración
+              resuelta y reutilizarla sin recompilar.
+            </p>
+          </div>
+        </details>
       </div>
     </section>
   )

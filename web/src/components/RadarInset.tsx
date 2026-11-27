@@ -133,6 +133,32 @@ export function RadarInset() {
       ctx.fill()
     }
 
+    if (selectedThreat !== null) {
+      const threat = frame.threats.get(selectedThreat)
+      if (threat) {
+        const x = cx + threat.pos[0] * scale
+        const y = cy - threat.pos[1] * scale
+        const pulse = 9 + Math.sin(time * 4.2) * 1.6
+        ctx.strokeStyle = 'rgba(103, 232, 249, 0.9)'
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.arc(x, y, pulse, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.strokeStyle = 'rgba(103, 232, 249, 0.35)'
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(x - pulse - 3, y)
+        ctx.lineTo(x - pulse + 2, y)
+        ctx.moveTo(x + pulse - 2, y)
+        ctx.lineTo(x + pulse + 3, y)
+        ctx.moveTo(x, y - pulse - 3)
+        ctx.lineTo(x, y - pulse + 2)
+        ctx.moveTo(x, y + pulse - 2)
+        ctx.lineTo(x, y + pulse + 3)
+        ctx.stroke()
+      }
+    }
+
     ctx.fillStyle = '#67e8f9'
     for (const interceptor of frame.interceptors.values()) {
       if (!interceptor.active || !interceptor.launched) continue
@@ -155,7 +181,7 @@ export function RadarInset() {
     ctx.fillStyle = 'rgba(127, 164, 184, 0.75)'
     ctx.font = '9px "JetBrains Mono", monospace'
     ctx.fillText(`${Math.round(config.radar.max_range / 1000)} km`, 10, 16)
-  }, [prepared, time, config])
+  }, [prepared, time, config, selectedThreat])
 
   return (
     <section className="panel radar">
